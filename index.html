@@ -13,7 +13,8 @@
     <section id="intro" class="glass">
       <h1>Dolphin Reef</h1>
       <p>Turn your device like a steering wheel. Tip the top edge toward you to rise, away to dive.
-        Hold the screen to sprint, and leap out of the water.</p>
+        Hold the screen to sprint out of the water, then steer to flip and roll.
+        Let go to land nose first.</p>
       <button id="dive" class="gel">Dive in</button>
       <p class="keys">No tilt? Steer with the mouse, a finger or the arrow keys. Space sprints.</p>
     </section>
@@ -25,8 +26,12 @@
         <span>Air</span>
         <div class="tube" id="air" role="meter" aria-label="Air" aria-valuemin="0" aria-valuemax="100"><i></i></div>
       </div>
+      <div class="air" title="Momentum: clean tricks and hoops fill it. More means faster swimming and bigger leaps">
+        <span>Momentum</span>
+        <div class="tube blue" id="momentum" role="meter" aria-label="Momentum" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+      </div>
       <div class="count"><i class="orb pearl"></i><b id="pearls">0</b><span>pearls</span></div>
-      <div class="count"><i class="orb leap"></i><b id="leaps">0</b><span>leaps</span></div>
+      <div class="count"><i class="orb leap"></i><b id="points">0</b><span>points</span></div>
       <div class="tools">
         <button id="center" title="Make the way you hold it now the middle (C)">Recenter</button>
         <button id="sound" aria-pressed="true" title="Sound (M)">Sound</button>

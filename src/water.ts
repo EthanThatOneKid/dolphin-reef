@@ -34,10 +34,14 @@ float caustic(vec2 p, float t) {
   return pow(a, 5.0) * pow(b, 2.0) * 0.9 + pow(b, 9.0) * 0.3;
 }
 vec3 waterColor(vec3 d) {
-  vec3 c = mix(vec3(0.0, 0.16, 0.46), vec3(0.02, 0.53, 0.82), smoothstep(-0.75, 0.08, d.y));
-  c = mix(c, vec3(0.42, 0.93, 0.95), smoothstep(0.02, 0.85, d.y));
-  float s = max(dot(d, SUN), 0.0);
-  return c + vec3(0.2, 0.34, 0.26) * pow(s, 6.0) + vec3(0.4, 0.36, 0.25) * pow(s, 60.0);
+  // Turquoise on the sun's side turns to ultramarine behind it, and to navy below.
+  float toward = dot(d, SUN), s = max(toward, 0.0);
+  vec3 c = mix(vec3(0.02, 0.25, 0.7), vec3(0.02, 0.56, 0.83), smoothstep(-0.75, 0.7, toward));
+  c = mix(vec3(0.01, 0.1, 0.43), c, smoothstep(-0.75, 0.06, d.y));
+  c = mix(c, vec3(0.34, 0.86, 0.96), smoothstep(0.05, 0.9, d.y));
+  // A blush of violet round the sun. Blending, not adding, keeps it from washing out to white.
+  c = mix(c, vec3(0.88, 0.6, 0.98), 0.5 * pow(s, 5.0));
+  return c + vec3(0.34, 0.2, 0.2) * pow(s, 40.0);
 }
 vec3 skyColor(vec3 d) {
   float h = max(d.y, 0.0);
@@ -53,7 +57,8 @@ vec3 distant(vec3 d, float under) { return mix(vec3(0.74, 0.95, 1.0), waterColor
 /**
  * installWater swaps three's fog for the sea, so every stock material picks up
  * the water's colour and the light rippling over it. The two numbers a linear
- * fog carries become the time and whether the camera is underwater.
+ * fog carries become the time and whether the camera is underwater. A material
+ * that defines OWN_CAUSTIC draws its own rippling light, so it gets none here.
  */
 export function installWater() {
   ShaderChunk.fog_pars_vertex = '#ifdef USE_FOG\nvarying vec3 vFogRay;\n#endif'
@@ -63,14 +68,16 @@ export function installWater() {
     ${GLSL}
   #endif`
   ShaderChunk.fog_fragment = `#ifdef USE_FOG
-    vec3 seaPoint = cameraPosition + vFogRay;
     float seaDistance = length(vFogRay);
+    #ifndef OWN_CAUSTIC
+    vec3 seaPoint = cameraPosition + vFogRay;
     if (seaPoint.y < 0.0 && seaDistance < 110.0) {
       vec3 seaNormal = normalize(cross(dFdx(vFogRay), dFdy(vFogRay)));
       float lit = smoothstep(-0.1, 0.8, seaNormal.y) * exp(seaPoint.y * 0.022);
       float web = caustic((seaPoint.xz - SUN.xz * seaPoint.y) * 0.62, fogNear);
       gl_FragColor.rgb *= 1.0 + web * lit * 0.95;
     }
+    #endif
     // The era's look is oversaturated.
     gl_FragColor.rgb = max(mix(vec3(dot(gl_FragColor.rgb, vec3(0.3, 0.59, 0.11))), gl_FragColor.rgb, 1.3), 0.0);
     gl_FragColor.rgb = mix(gl_FragColor.rgb, distant(vFogRay / seaDistance, fogFar), haze(seaDistance, fogFar));
@@ -153,10 +160,13 @@ export function newSurface() {
           // Looking up: the sky shows through a bright round window, the rest mirrors the deep.
           vec3 n = normalize(vec3(g.x * 0.07, 1.0, g.y * 0.07));
           float window = smoothstep(0.42, 0.72, dot(d, n));
-          vec3 c = mix(vec3(0.05, 0.6, 0.85), vec3(0.72, 0.98, 1.0), window);
+          vec3 mirrored = waterColor(vec3(d.x, -d.y, d.z));
+          vec3 c = mix(mix(mirrored, vec3(0.06, 0.62, 0.9), 0.55), vec3(0.72, 0.98, 1.0), window);
           c += vec3(0.75, 0.9, 0.8) * caustic(vPoint.xz * 0.3 + g * 0.12, uTime) * (0.3 + 0.55 * window);
           vec3 bent = normalize(d + vec3(g.x, 0.0, g.y) * 0.06);
-          c += vec3(1.0, 0.97, 0.8) * (pow(max(dot(bent, SUN), 0.0), 150.0) * 1.0 + pow(max(dot(bent, SUN), 0.0), 10.0) * 0.14);
+          float glare = max(dot(bent, SUN), 0.0);
+          c += vec3(1.0, 0.95, 0.85) * pow(glare, 150.0);
+          c = mix(c, vec3(0.95, 0.72, 1.0), pow(glare, 8.0) * 0.4);
           gl_FragColor = vec4(mix(c, waterColor(d), haze(dist, 1.0)), 0.93);
           return;
         }
@@ -165,6 +175,8 @@ export function newSurface() {
         vec3 bounce = reflect(d, n);
         bounce.y = abs(bounce.y);
         vec3 body = mix(vec3(0.0, 0.42, 0.72), vec3(0.08, 0.8, 0.84), smoothstep(-1.6, 1.8, g.x + g.y));
+        // Bluer out past the islands, where the bottom drops away.
+        body = mix(body, vec3(0.0, 0.27, 0.64), smoothstep(130.0, 380.0, length(vPoint.xz)) * 0.7);
         body += vec3(0.5, 0.75, 0.6) * caustic(vPoint.xz * 0.22, uTime * 0.8) * 0.28;
         vec3 c = mix(body, skyColor(bounce), clamp(edge, 0.0, 0.85));
         c += vec3(1.0, 0.98, 0.85) * pow(max(dot(bounce, SUN), 0.0), 900.0) * 1.1;
@@ -192,7 +204,8 @@ export class Shafts {
     this.mesh = new Mesh(geometry, new ShaderMaterial({
       transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide,
       uniforms: { uTime: sea.time },
-      vertexShader: `uniform float uTime; attribute vec4 aSeed; varying vec2 vAt; varying float vGlow;
+      vertexShader: `uniform float uTime; attribute vec4 aSeed;
+        varying vec2 vAt; varying float vGlow; varying vec3 vTint;
         void main() {
           // Each beam stays put in the world and wraps to the far side once left behind.
           vec2 cell = vec2(110.0);
@@ -204,15 +217,18 @@ export class Shafts {
           vec2 side = normalize(vec2(base.y - cameraPosition.z, cameraPosition.x - base.x) + 0.001);
           p.xz += side * position.x * (2.0 + aSeed.w * 5.0) * (1.0 - position.y * 0.9);
           vAt = vec2(position.x * 2.0, -position.y);
+          // Beams near the sun blush like the water behind them.
+          float toward = dot(normalize(p - cameraPosition), vec3(0.2506, 0.4411, 0.8621));
+          vTint = mix(vec3(0.5, 0.92, 1.0), vec3(1.0, 0.84, 0.98), smoothstep(0.35, 1.0, toward));
           float away = distance(base, cameraPosition.xz);
           vGlow = smoothstep(6.0, 18.0, away) * (1.0 - smoothstep(38.0, 55.0, away));
           vGlow *= 0.55 + 0.45 * sin(uTime * (0.3 + aSeed.w * 0.5) + aSeed.z * 20.0);
           gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
         }`,
-      fragmentShader: `varying vec2 vAt; varying float vGlow;
+      fragmentShader: `varying vec2 vAt; varying float vGlow; varying vec3 vTint;
         void main() {
           float across = pow(max(1.0 - abs(vAt.x), 0.0), 1.6);
-          gl_FragColor = vec4(vec3(0.62, 1.0, 0.95), across * pow(1.0 - vAt.y, 1.3) * vGlow * 0.3);
+          gl_FragColor = vec4(vTint, across * pow(1.0 - vAt.y, 1.3) * vGlow * 0.3);
         }`,
     }))
     this.mesh.frustumCulled = false

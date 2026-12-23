@@ -1,12 +1,13 @@
 import {
   BoxGeometry, BufferAttribute, CanvasTexture, CapsuleGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, Group,
-  LatheGeometry, Mesh, MeshStandardMaterial, RepeatWrapping, SphereGeometry, SRGBColorSpace, TorusGeometry, Vector2,
-  type InstancedMesh, type Material, type Scene, type Vector3,
+  LatheGeometry, Mesh, MeshStandardMaterial, RepeatWrapping, SphereGeometry, SRGBColorSpace, TorusGeometry, Vector2, Vector3,
+  type InstancedMesh, type Material, type Scene,
 } from 'three'
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { corals, grass, PLANT_RANGE } from '@/coral'
 import { CITY, floorAt, ISLANDS, newTerrain, noise } from '@/ground'
-import type { Solids } from '@/solids'
+import type { HoopSpot } from '@/hoops'
+import type { Solid, Solids } from '@/solids'
 import { newGlass, sea, type Pearl } from '@/water'
 
 /** facade paints a glass curtain wall: sky gradient, panes and a hard diagonal glare. */
@@ -134,32 +135,37 @@ function balloon(kit: Kit, stripe: string) {
 /** World is everything that stays put, plus the few things that turn or bob in place. */
 export class World {
   pearls: Pearl[] = []
+  hoops: HoopSpot[] = []
   #kit = newKit()
   #plants: InstancedMesh[]
-  #floating: { group: Group; y: number }[] = []
+  #floating: { group: Group; y: number; shell?: Solid }[] = []
 
   constructor(scene: Scene, random: () => number, solids: Solids) {
     scene.add(newTerrain())
     this.#plants = [...corals(scene, random, solids), ...grass(scene, random)]
-    this.#city(scene, random)
-    this.#islands(scene, random)
+    this.#city(scene, random, solids)
+    this.#islands(scene, random, solids)
     // The first bubble world hangs in view of the start.
     const spots = [[-20, -8, 26, 6.5, 0], [30, -11, -30, 6, 2], [-62, -11, -18, 8, 1], [8, -10, 112, 8, 2], [-30, -10, -105, 7, 0], [150, -11, -30, 9, 1]]
-    for (const [x, y, z, radius, kind] of spots) this.#float(scene, bubbleWorld(this.#kit, radius, kind), x, Math.max(y, floorAt(x, z) + radius + 1), z)
+    for (const [x, y, z, radius, kind] of spots) {
+      const height = Math.max(y, floorAt(x, z) + radius + 1)
+      this.#float(scene, bubbleWorld(this.#kit, radius, kind), x, height, z, solids.ball(x, height, z, radius))
+    }
     for (const [x, y, z, stripe] of [[-55, 34, 150, '#ff7a00'], [70, 44, 170, '#19b5f5'], [130, 38, -60, '#7bd600']] as const) {
       this.#float(scene, balloon(this.#kit, stripe), x, y, z)
     }
-    this.#arches(scene, random)
+    this.#arches(scene, random, solids)
     this.#layPearls(random)
+    this.#hangHoops(random)
   }
 
-  #float(scene: Scene, group: Group, x: number, y: number, z: number) {
+  #float(scene: Scene, group: Group, x: number, y: number, z: number, shell?: Solid) {
     group.position.set(x, y, z)
     scene.add(group)
-    this.#floating.push({ group, y })
+    this.#floating.push({ group, y, shell })
   }
 
-  #city(scene: Scene, random: () => number) {
+  #city(scene: Scene, random: () => number, solids: Solids) {
     const ground = floorAt(CITY.x, CITY.z)
     const city = new Group()
     for (let i = 0; i < 13; i++) {
@@ -174,10 +180,11 @@ export class World {
     dome.renderOrder = 2
     city.add(lawn, dome)
     city.position.set(CITY.x, ground, CITY.z)
+    solids.ball(CITY.x, ground, CITY.z, 17)
     scene.add(city)
   }
 
-  #islands(scene: Scene, random: () => number) {
+  #islands(scene: Scene, random: () => number, solids: Solids) {
     ISLANDS.forEach(([ix, iz, , width], n) => {
       const top = floorAt(ix, iz)
       for (let i = 0; i < 9; i++) {
@@ -188,6 +195,7 @@ export class World {
         const item = i === 0 || i === 4 ? turbine(this.#kit, 13 + random() * 6)
           : n % 2 === 0 && i < 7 ? tower(this.#kit, 3, 9 + random() * 12, i % 2 === 0) : tree(this.#kit, 4 + random() * 3)
         item.position.set(x, Math.min(y, top) - 0.4, z)
+        solids.add({ a: { x, y, z }, b: { x, y: y + 9, z }, radius: 0.9 })
         // Turbines face the middle of the reef.
         item.rotation.y = Math.atan2(-ix, -iz)
         scene.add(item)
@@ -195,7 +203,7 @@ export class World {
     })
   }
 
-  #arches(scene: Scene, random: () => number) {
+  #arches(scene: Scene, random: () => number, solids: Solids) {
     const material = new MeshStandardMaterial({ color: '#8fd0c0', roughness: 0.7 })
     for (const [x, z] of [[0, 24], [-42, 40], [35, -70], [-70, -60], [95, 5]]) {
       const geometry = mergeVertices(new TorusGeometry(6, 1.5, 18, 60, Math.PI).deleteAttribute('uv').deleteAttribute('normal'))
@@ -210,6 +218,14 @@ export class World {
       arch.position.set(x, floorAt(x, z), z)
       arch.rotation.y = x === 0 ? 0 : random() * 3
       scene.add(arch)
+      // The rock is a chain of capsules that follows the same lumps as the shape above.
+      arch.updateMatrixWorld()
+      const spine = Array.from({ length: 13 }, (_, i) => {
+        const [px, py] = [Math.cos(i / 12 * Math.PI) * 6, Math.sin(i / 12 * Math.PI) * 6]
+        const swell = 1 + (noise(px * 0.55 + x, py * 0.55) - 0.5) * 0.34
+        return arch.localToWorld(new Vector3(px * swell, py * swell - 0.6, 0))
+      })
+      for (let i = 1; i < spine.length; i++) solids.add({ a: spine[i - 1], b: spine[i], radius: 1.45 })
     }
   }
 
@@ -228,10 +244,24 @@ export class World {
         const y = leap && ground < -5 ? [-1.8, 1.6, 2.8, 1.6, -1.8][i] : deep
         // Skip the few that would land on a beach.
         if (ground < -4) this.pearls.push({ x, y, z, taken: false })
+        // A hoop round the top of each arc, and round the middle of some of the trails below.
+        if (i === 2 && ground < -7 && (leap || trail % 3 === 0 && trail > 0)) this.hoops.push({ x, y: leap ? 3.1 : y, z, yaw: heading })
         heading += curl
         x += Math.sin(heading) * (leap ? 2.9 : 4.5)
         z += Math.cos(heading) * (leap ? 2.9 : 4.5)
       }
+    }
+  }
+
+  /** More hoops over open water. The gold ones hang too high for a leap without momentum. */
+  #hangHoops(random: () => number) {
+    for (let i = 0; i < 12; i++) {
+      const [angle, away] = [i * 2.4 + 0.7, 28 + i * 12]
+      const [x, z] = [Math.cos(angle) * away, Math.sin(angle) * away]
+      // Leave room to dive back in on both sides.
+      const yaw = random() * 6.283
+      const clear = [-9, 0, 9].every((step) => floorAt(x + Math.sin(yaw) * step, z + Math.cos(yaw) * step) < -7)
+      if (clear) this.hoops.push({ x, y: i % 3 === 2 ? 10.5 : 3.4, z, yaw })
     }
   }
 
@@ -241,8 +271,9 @@ export class World {
       mesh.visible = center.distanceTo(viewer) - radius < PLANT_RANGE
     }
     for (const rotor of this.#kit.spinners) rotor.rotation.z -= dt * 1.4
-    this.#floating.forEach(({ group, y }, i) => {
+    this.#floating.forEach(({ group, y, shell }, i) => {
       group.position.y = y + Math.sin(sea.time.value * 0.5 + i * 1.7) * 0.6
+      if (shell) shell.a.y = shell.b.y = group.position.y
       group.rotation.y += dt * 0.05
     })
   }

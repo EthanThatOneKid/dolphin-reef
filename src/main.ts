@@ -6,10 +6,11 @@ import { Dolphin } from '@/dolphin'
 import { Fish } from '@/fish'
 import { Flare } from '@/flare'
 import { floorAt, seeded } from '@/ground'
+import { Hoops } from '@/hoops'
 import { screenAngle, Sensors } from '@/sensors'
 import { Solids } from '@/solids'
 import { Sound } from '@/sound'
-import { leanOnScreen, newSwimmer, steerFromTilt, swim, type Steering } from '@/swim'
+import { boost, leanOnScreen, newSwimmer, steerFromTilt, swim, type Steering, type SwimEvent } from '@/swim'
 import { Bubbles, installWater, newBackdrop, newSurface, sea, Shafts, SUN } from '@/water'
 import { World } from '@/world'
 
@@ -41,6 +42,7 @@ scene.add(backdrop, sun, new HemisphereLight(new Color('#fbffff'), new Color('#4
 const random = seeded(2007)
 const solids = new Solids()
 const world = new World(scene, random, solids)
+const hoops = new Hoops(scene, world.hoops, solids)
 const fish = new Fish(scene, random, floorAt)
 const bubbles = new Bubbles(world.pearls)
 const player = new Dolphin()
@@ -183,7 +185,17 @@ const show = (id: string, text: string) => {
   if (find(id).textContent !== text) find(id).textContent = text
 }
 
-let sharpness = Math.min(devicePixelRatio, 1.75)
+/** fill sets how full one of the glass tubes is. */
+function fill(id: string, share: number) {
+  const tube = find(id)
+  const percent = String(Math.round(share * 100))
+  if (tube.ariaValueNow === percent) return
+  tube.ariaValueNow = percent
+  ;(tube.firstElementChild as HTMLElement).style.width = `${percent}%`
+}
+
+const SHARPEST = Math.min(devicePixelRatio, 1.75)
+let sharpness = SHARPEST
 function resize() {
   renderer.setPixelRatio(sharpness)
   renderer.setSize(innerWidth, innerHeight, false)
@@ -192,27 +204,43 @@ function resize() {
 addEventListener('resize', resize)
 resize()
 
-/** Lower the resolution on slow graphics rather than drop frames. */
-let [slow, frames] = [0, 0]
+/**
+ * Lower the resolution on slow graphics rather than drop frames, and raise it again
+ * when there is time to spare. The middle frame of each batch decides, so that one
+ * hitch, such as the first sight of something new, doesn't count.
+ */
+const recent: number[] = []
+let patience = 1
+let calm = 0
 function keepSmooth(elapsed: number) {
   // A gap this long means the tab was hidden.
   if (elapsed > 3) return
-  slow += elapsed
-  if (++frames < 45 && slow < 1.5) return
-  if (slow / frames > 1 / 42 && sharpness > 0.5) {
-    sharpness = Math.max(0.5, sharpness * (slow / frames > 0.1 ? 0.6 : 0.82))
+  recent.push(elapsed)
+  if (recent.length < 45 && recent.reduce((sum, value) => sum + value) < 1.5) return
+  const middle = recent.sort((a, b) => a - b)[recent.length >> 1]
+  recent.length = 0
+  if (middle > 1 / 42) {
+    // A rise that had to be undone waits longer before the next try.
+    if (calm > 0) patience = Math.min(patience * 2, 32)
+    calm = 0
+    sharpness = Math.max(Math.min(0.5, SHARPEST), sharpness * (middle > 0.1 ? 0.6 : 0.82))
+    return resize()
+  }
+  if (sharpness < SHARPEST && middle < 1 / 55 && ++calm > 3 * patience) {
+    calm = 1
+    sharpness = Math.min(SHARPEST, sharpness * 1.18)
     resize()
   }
-  slow = frames = 0
 }
 
 // --- The game --------------------------------------------------------------
 
 type Mark = { t: number; x: number; y: number; z: number; yaw: number; pitch: number; roll: number }
 const wake: Mark[] = []
-let [leaps, found, streak, streakUntil, effort, peak] = [0, 0, 0, 0, 0, 0]
+let [points, found, streak, streakUntil, effort, threaded, lift] = [0, 0, 0, 0, 0, 0, 0]
 let lowAir = false
 const at = new Vector3(swimmer.x, swimmer.y, swimmer.z)
+const was = at.clone()
 const eye = new Vector3(0, -5.2, -38)
 const look = new Vector3()
 const ahead = new Vector3()
@@ -232,17 +260,19 @@ function play(dt: number) {
   const sprint = started && (pointer.down || keys.has('Space') || keys.has('ShiftLeft'))
   if (!started) swimmer.air = 1
 
-  const event = swim(swimmer, steering, sprint, dt, floorAt)
+  const event = swim(swimmer, steering, sprint, dt, floorAt, solids)
+  was.copy(at)
   at.set(swimmer.x, swimmer.y, swimmer.z)
-  if (event) splash(swimmer.x, swimmer.z, Math.min(1, Math.abs(swimmer.vy) / 12))
-  if (event === 'leap') peak = 0
-  if (swimmer.airborne) peak = Math.max(peak, swimmer.y)
-  if (event === 'dive' && peak > 1.2) {
-    leaps++
-    if (peak > 4) {
-      say(`${peak.toFixed(1)} metres up!`, 2)
-      sound.call()
-    }
+  if (event) react(event)
+  const hoop = started && hoops.pass(was, at)
+  if (hoop) {
+    threaded++
+    const worth = hoop.y > 4.5 ? 500 : hoop.y > 0 ? 200 : 100
+    points += worth
+    boost(swimmer, 0.25)
+    bubbles.burst(at.x, at.y, at.z, 24, 5, swimmer.airborne)
+    sound.cheer(3)
+    say(`Through the hoop +${worth}`, 1.6)
   }
 
   for (const pearl of world.pearls) {
@@ -264,15 +294,39 @@ function play(dt: number) {
 
   effort += ((sprint ? 1 : 0.25 + Math.abs(steering.climb) * 0.3) - effort) * (1 - Math.exp(-4 * dt))
   player.mesh.position.copy(at)
-  player.pose(swimmer.yaw, swimmer.pitch, swimmer.roll + swimmer.spin, swimmer.airborne ? 0.1 : effort, steering.turn * 0.24, dt)
+  player.pose(swimmer.yaw, swimmer.pitch + swimmer.flip, swimmer.roll + swimmer.spin, swimmer.airborne ? 0.1 : effort, steering.turn * 0.24, dt)
   if (sprint && !swimmer.airborne && Math.random() < dt * 30) bubbles.burst(at.x, at.y, at.z, 1, 0.8)
   followers(dt)
+}
+
+function react(event: SwimEvent) {
+  if (event.kind === 'bump') {
+    sound.bump(event.force)
+    bubbles.burst(at.x, at.y, at.z, 5, 1.5)
+    return
+  }
+  const size = Math.min(1, event.speed / 15)
+  if (event.kind === 'leap') {
+    threaded = 0
+    return splash(at.x, at.z, size)
+  }
+  splash(at.x, at.z, event.clean ? size : 1)
+  if (!started) return
+  if (!event.clean) say('Belly flop! Let go sooner to land nose first.', 2.2)
+  else if (event.trick) {
+    // Hoops on the way multiply the trick.
+    const worth = event.trick.points * (1 + threaded)
+    points += worth
+    say(`${event.trick.name}${threaded ? ` through ${threaded > 1 ? `${threaded} hoops` : 'the hoop'}` : ''} +${worth}`, 2.6)
+    sound.cheer(2 + Math.abs(event.trick.flips) + Math.abs(event.trick.rolls))
+    if (worth >= 500) sound.call()
+  } else if (event.peak > 4) say(`${event.peak.toFixed(1)} metres up!`, 1.6)
 }
 
 /** The pod swims where the player was a moment ago, so it follows through leaps too. */
 function followers(dt: number) {
   const now = sea.time.value
-  wake.push({ t: now, x: at.x, y: at.y, z: at.z, yaw: swimmer.yaw, pitch: swimmer.pitch, roll: swimmer.roll + swimmer.spin })
+  wake.push({ t: now, x: at.x, y: at.y, z: at.z, yaw: swimmer.yaw, pitch: swimmer.pitch + swimmer.flip, roll: swimmer.roll + swimmer.spin })
   while (wake.length > 2 && wake[1].t < now - 1.2) wake.shift()
   pod.forEach(({ dolphin, delay, side }, i) => {
     let n = wake.length - 1
@@ -280,11 +334,17 @@ function followers(dt: number) {
     const [mark, next] = [wake[n], wake[Math.min(n + 1, wake.length - 1)]]
     const blend = next.t > mark.t ? Math.min(1, Math.max(0, (now - delay - mark.t) / (next.t - mark.t))) : 0
     const mix = (key: keyof Mark) => mark[key] + (next[key] - mark[key]) * blend
+    // Turns are the short way round: a finished flip drops a whole turn from one mark to the next.
+    const turn = (key: 'yaw' | 'pitch' | 'roll') => {
+      const way = next[key] - mark[key]
+      return mark[key] + Math.atan2(Math.sin(way), Math.cos(way)) * blend
+    }
     const drift = side + Math.sin(now * 0.6 + i * 2) * 0.5
     const [x, z] = [mix('x') - Math.cos(mix('yaw')) * drift, mix('z') + Math.sin(mix('yaw')) * drift]
     const y = mix('y') + Math.sin(now * 0.8 + i * 3) * 0.35
     dolphin.mesh.position.set(x, Math.max(y, floorAt(x, z) + 0.8), z)
-    dolphin.pose(mix('yaw'), mix('pitch'), mix('roll'), effort, steering.turn * 0.2, dt)
+    solids.push(dolphin.mesh.position, 0.6)
+    dolphin.pose(turn('yaw'), turn('pitch'), turn('roll'), effort, steering.turn * 0.2, dt)
   })
 }
 
@@ -293,10 +353,13 @@ function film(dt: number) {
   ahead.set(Math.sin(swimmer.yaw) * Math.cos(level), Math.sin(level), Math.cos(swimmer.yaw) * Math.cos(level))
   // A tall, narrow screen needs more distance to show the reef on either side.
   const back = camera.aspect < 1 ? 7.4 : 5.4
-  wanted.copy(at).addScaledVector(ahead, -back)
+  // Stand back in the air, so the whole trick is in view.
+  lift += (Number(swimmer.airborne) - lift) * (1 - Math.exp(-3 * dt))
+  wanted.copy(at).addScaledVector(ahead, -back - lift * 2.5)
   wanted.y += 2.7
   eye.lerp(wanted, 1 - Math.exp(-5.5 * dt))
   eye.y = Math.max(eye.y, floorAt(eye.x, eye.z) + 0.9)
+  solids.push(eye, 0.5)
   camera.position.copy(eye)
   // Never sit right in the waterline.
   if (Math.abs(eye.y) < 0.45) camera.position.y = eye.y < 0 ? -0.45 : 0.45
@@ -324,7 +387,8 @@ renderer.setAnimationLoop((now) => {
   fog.near = sea.time.value
   fog.far = sea.under.value
   world.update(camera.position, dt)
-  fish.update(at, floorAt, dt)
+  hoops.update(dt)
+  fish.update(at, camera, floorAt, solids, dt)
   bubbles.update(camera, dt)
   flare.update(camera, under)
   sound.update(under)
@@ -332,18 +396,14 @@ renderer.setAnimationLoop((now) => {
 
   if (sea.time.value > quietAt) find('notice').hidden = true
   show('pearls', `${found}/${world.pearls.length}`)
-  show('leaps', String(leaps))
-  const air = Math.round(swimmer.air * 100)
-  const tube = find('air')
-  if (tube.ariaValueNow !== String(air)) {
-    tube.ariaValueNow = String(air)
-    tube.classList.toggle('low', air < 30)
-    ;(tube.firstElementChild as HTMLElement).style.width = `${air}%`
-  }
+  show('points', points.toLocaleString('en'))
+  fill('air', swimmer.air)
+  fill('momentum', swimmer.momentum)
+  find('air').classList.toggle('low', swimmer.air < 0.3)
   // For the browser test.
   canvas.dataset.yaw = swimmer.yaw.toFixed(3)
   canvas.dataset.pitch = swimmer.pitch.toFixed(3)
   if (levelLean !== undefined) canvas.dataset.level = levelLean.toFixed(1)
 })
 
-if (import.meta.env.DEV) Object.assign(window, { reef: { swimmer, pearls: world.pearls, info: renderer.info } })
+if (import.meta.env.DEV) Object.assign(window, { reef: { swimmer, pearls: world.pearls, hoops: world.hoops, info: renderer.info, renderer, scene, camera } })
