@@ -1,0 +1,344 @@
+import '@/game.css'
+import {
+  Color, DirectionalLight, HemisphereLight, PerspectiveCamera, PMREMGenerator, Scene, Vector3, WebGLRenderer,
+} from 'three'
+import { Dolphin } from '@/dolphin'
+import { Fish } from '@/fish'
+import { Flare } from '@/flare'
+import { screenAngle, Sensors } from '@/sensors'
+import { Sound } from '@/sound'
+import { leanOnScreen, newSwimmer, steerFromTilt, swim, type Steering } from '@/swim'
+import { Bubbles, installWater, newBackdrop, newSurface, sea, Shafts, SUN } from '@/water'
+import { floorAt, seeded, World } from '@/world'
+
+const find = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
+
+const canvas = find<HTMLCanvasElement>('sea')
+const fog = installWater()
+const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
+const scene = new Scene()
+const camera = new PerspectiveCamera(62, 1, 0.1, 900)
+scene.fog = fog
+
+const backdrop = newBackdrop()
+{
+  // Reflections come from the sky, whichever side of the surface things are on.
+  const sky = new Scene()
+  sea.under.value = 0
+  sky.add(backdrop)
+  const generator = new PMREMGenerator(renderer)
+  scene.environment = generator.fromScene(sky).texture
+  scene.environmentIntensity = 0.5
+  generator.dispose()
+  sea.under.value = 1
+}
+const sun = new DirectionalLight('#fff6dc', 2.6)
+sun.position.copy(SUN)
+scene.add(backdrop, sun, new HemisphereLight(new Color('#fbffff'), new Color('#4fa3c4'), 1.9))
+
+const random = seeded(2007)
+const world = new World(scene, random)
+const fish = new Fish(scene, random, floorAt)
+const bubbles = new Bubbles(world.pearls)
+const player = new Dolphin()
+const pod = [{ dolphin: new Dolphin(), delay: 0.16, side: 2.5 }, { dolphin: new Dolphin(), delay: 0.32, side: -2.7 }]
+pod.forEach(({ dolphin }, i) => dolphin.mesh.scale.setScalar(i ? 0.72 : 0.88))
+const flare = new Flare()
+scene.add(newSurface(), new Shafts().mesh, bubbles.mesh, player.mesh, flare.group, ...pod.map(({ dolphin }) => dolphin.mesh))
+
+const sensors = new Sensors()
+const sound = new Sound()
+const swimmer = newSwimmer()
+
+// --- Input -----------------------------------------------------------------
+
+const keys = new Set<string>()
+/** "travel" is how far the mouse has moved. The click that starts the game shouldn't also steer. */
+const pointer = { x: 0, y: 0, down: false, travel: 0 }
+/** Which of tilt and pointer steers: whichever moved last. */
+let steeredBy: 'tilt' | 'pointer' | undefined
+let levelLean: number | undefined
+let tiltMark = { turn: 0, climb: 0 }
+const steering = { turn: 0, climb: 0 }
+let started = false
+
+function readSteering(): Steering {
+  const right = Number(keys.has('ArrowRight') || keys.has('KeyD')) - Number(keys.has('ArrowLeft') || keys.has('KeyA'))
+  const up = Number(keys.has('ArrowUp') || keys.has('KeyW')) - Number(keys.has('ArrowDown') || keys.has('KeyS'))
+  if (right || up) return { turn: right, climb: up }
+  if (sensors.tilt) {
+    levelLean ??= leanOnScreen(sensors.tilt, screenAngle())
+    const tilt = steerFromTilt(sensors.tilt, screenAngle(), levelLean)
+    if (Math.hypot(tilt.turn - tiltMark.turn, tilt.climb - tiltMark.climb) > 0.12) {
+      steeredBy = 'tilt'
+      tiltMark = tilt
+    }
+    if (steeredBy === 'tilt') return tilt
+  }
+  return steeredBy === 'pointer' ? { turn: pointer.x, climb: pointer.y } : { turn: 0, climb: 0 }
+}
+
+function movePointer(event: PointerEvent) {
+  const reach = Math.min(innerWidth, innerHeight) * 0.42
+  const soften = (value: number) => Math.max(-1, Math.min(1, value))
+  pointer.x = soften((event.clientX - innerWidth / 2) / reach)
+  pointer.y = soften((innerHeight / 2 - event.clientY) / reach)
+}
+
+canvas.addEventListener('pointermove', (event) => {
+  // A resting trackpad jitters, and a finger holding the screen to sprint wobbles while tilting.
+  if (steeredBy === 'tilt' && (event.pointerType !== 'mouse' || Math.hypot(event.movementX, event.movementY) < 6)) return
+  pointer.travel += Math.hypot(event.movementX, event.movementY)
+  if (!started || event.pointerType === 'mouse' && pointer.travel < 60) return
+  steeredBy = 'pointer'
+  if (sensors.tilt && levelLean !== undefined) tiltMark = steerFromTilt(sensors.tilt, screenAngle(), levelLean) as typeof tiltMark
+  movePointer(event)
+})
+canvas.addEventListener('pointerdown', (event) => {
+  pointer.down = true
+  canvas.setPointerCapture(event.pointerId)
+  if (steeredBy !== 'tilt') {
+    steeredBy = 'pointer'
+    movePointer(event)
+  }
+})
+for (const type of ['pointerup', 'pointercancel'] as const) {
+  canvas.addEventListener(type, (event) => {
+    pointer.down = false
+    // A lifted finger points nowhere, so go straight.
+    if (event.pointerType !== 'mouse') pointer.x = pointer.y = 0
+  })
+}
+canvas.addEventListener('contextmenu', (event) => event.preventDefault())
+
+const actions: Record<string, () => void> = { KeyC: recenter, KeyM: toggleSound, KeyF: toggleFullScreen }
+addEventListener('keydown', (event) => {
+  if (event.ctrlKey || event.metaKey || event.altKey) return
+  if (!event.repeat && started) actions[event.code]?.()
+  keys.add(event.code)
+  if (event.code.startsWith('Arrow') || event.code === 'Space' && started) event.preventDefault()
+})
+addEventListener('keyup', (event) => keys.delete(event.code))
+addEventListener('blur', () => {
+  keys.clear()
+  pointer.down = false
+})
+
+function recenter() {
+  levelLean = sensors.tilt && leanOnScreen(sensors.tilt, screenAngle())
+  if (sensors.tilt) steeredBy = 'tilt'
+  say(sensors.tilt ? 'This is level now' : 'No tilt sensor is sending readings')
+}
+
+function toggleSound() {
+  sound.toggle()
+  find('sound').setAttribute('aria-pressed', String(sound.on))
+}
+
+async function toggleFullScreen() {
+  try {
+    if (document.fullscreenElement) return await document.exitFullscreen()
+    await document.documentElement.requestFullscreen()
+    // Keep the picture from flipping mid-turn, where the browser allows it.
+    await (screen.orientation as ScreenOrientation & { lock?(to: string): Promise<void> }).lock?.(screen.orientation.type)
+  } catch {
+    // iPhones have no full screen, and most computers can't lock the picture.
+  }
+}
+
+for (const [id, action] of [['center', recenter], ['sound', toggleSound], ['full', toggleFullScreen]] as const) {
+  find(id).addEventListener('click', () => {
+    void action()
+    // Give Space back to sprinting.
+    find(id).blur()
+  })
+}
+
+find('dive').addEventListener('click', () => {
+  started = true
+  pointer.travel = 0
+  sound.start()
+  sound.call()
+  void sensors.start()
+  // Level is however the device is held once the player is ready.
+  levelLean = undefined
+  find('intro').hidden = true
+  find('hud').hidden = false
+  say('Follow the pearls')
+})
+
+// --- Display ---------------------------------------------------------------
+
+let quietAt = 0
+function say(text: string, seconds = 3) {
+  find('notice').textContent = text
+  find('notice').hidden = false
+  quietAt = sea.time.value + seconds
+}
+
+const show = (id: string, text: string) => {
+  if (find(id).textContent !== text) find(id).textContent = text
+}
+
+let sharpness = Math.min(devicePixelRatio, 1.75)
+function resize() {
+  renderer.setPixelRatio(sharpness)
+  renderer.setSize(innerWidth, innerHeight, false)
+  camera.aspect = innerWidth / innerHeight
+}
+addEventListener('resize', resize)
+resize()
+
+/** Lower the resolution on slow graphics rather than drop frames. */
+let [slow, frames] = [0, 0]
+function keepSmooth(elapsed: number) {
+  if (elapsed > 0.25) return
+  slow += elapsed
+  if (++frames < 45) return
+  if (slow / frames > 1 / 42 && sharpness > 0.6) {
+    sharpness = Math.max(0.6, sharpness * 0.82)
+    resize()
+  }
+  slow = frames = 0
+}
+
+// --- The game --------------------------------------------------------------
+
+type Mark = { t: number; x: number; y: number; z: number; yaw: number; pitch: number; roll: number }
+const wake: Mark[] = []
+let [leaps, found, streak, streakUntil, effort, peak] = [0, 0, 0, 0, 0, 0]
+let lowAir = false
+const at = new Vector3(swimmer.x, swimmer.y, swimmer.z)
+const eye = new Vector3(0, -5.2, -38)
+const look = new Vector3()
+const ahead = new Vector3()
+const wanted = new Vector3()
+
+function splash(x: number, z: number, size: number) {
+  bubbles.burst(x, 0.1, z, Math.round(40 * size), 6 * size, true)
+  bubbles.burst(x, -0.8, z, Math.round(26 * size), 3.5)
+  sound.splash(size)
+}
+
+function play(dt: number) {
+  const asked = started ? readSteering() : { turn: Math.sin(sea.time.value * 0.3) * 0.25, climb: Math.sin(sea.time.value * 0.5) * 0.12 }
+  const quick = 1 - Math.exp(-9 * dt)
+  steering.turn += (asked.turn - steering.turn) * quick
+  steering.climb += (asked.climb - steering.climb) * quick
+  const sprint = started && (pointer.down || keys.has('Space') || keys.has('ShiftLeft'))
+  if (!started) swimmer.air = 1
+
+  const event = swim(swimmer, steering, sprint, dt, floorAt)
+  at.set(swimmer.x, swimmer.y, swimmer.z)
+  if (event) splash(swimmer.x, swimmer.z, Math.min(1, Math.abs(swimmer.vy) / 12))
+  if (event === 'leap') peak = 0
+  if (swimmer.airborne) peak = Math.max(peak, swimmer.y)
+  if (event === 'dive' && peak > 1.2) {
+    leaps++
+    if (peak > 4) {
+      say(`${peak.toFixed(1)} metres up!`, 2)
+      sound.call()
+    }
+  }
+
+  for (const pearl of world.pearls) {
+    if (pearl.taken || Math.hypot(pearl.x - at.x, pearl.y - at.y, pearl.z - at.z) > 2.1) continue
+    pearl.taken = true
+    streak = sea.time.value < streakUntil ? streak + 1 : 0
+    streakUntil = sea.time.value + 2.5
+    sound.pearl(streak)
+    bubbles.burst(pearl.x, pearl.y, pearl.z, 9, 2)
+    if (++found === world.pearls.length) {
+      say('Every pearl found. The reef is yours.', 8)
+      sound.call()
+    }
+  }
+
+  if (swimmer.gasping) say('Going up for air', 0.3)
+  else if (swimmer.air < 0.3 && !lowAir) say('Low on air. Swim to the surface.', 4)
+  lowAir = swimmer.air < 0.3
+
+  effort += ((sprint ? 1 : 0.25 + Math.abs(steering.climb) * 0.3) - effort) * (1 - Math.exp(-4 * dt))
+  player.mesh.position.copy(at)
+  player.pose(swimmer.yaw, swimmer.pitch, swimmer.roll + swimmer.spin, swimmer.airborne ? 0.1 : effort, steering.turn * 0.24, dt)
+  if (sprint && !swimmer.airborne && Math.random() < dt * 30) bubbles.burst(at.x, at.y, at.z, 1, 0.8)
+  followers(dt)
+}
+
+/** The pod swims where the player was a moment ago, so it follows through leaps too. */
+function followers(dt: number) {
+  const now = sea.time.value
+  wake.push({ t: now, x: at.x, y: at.y, z: at.z, yaw: swimmer.yaw, pitch: swimmer.pitch, roll: swimmer.roll + swimmer.spin })
+  while (wake.length > 2 && wake[1].t < now - 1.2) wake.shift()
+  pod.forEach(({ dolphin, delay, side }, i) => {
+    let n = wake.length - 1
+    while (n > 0 && wake[n].t > now - delay) n--
+    const [mark, next] = [wake[n], wake[Math.min(n + 1, wake.length - 1)]]
+    const blend = next.t > mark.t ? Math.min(1, Math.max(0, (now - delay - mark.t) / (next.t - mark.t))) : 0
+    const mix = (key: keyof Mark) => mark[key] + (next[key] - mark[key]) * blend
+    const drift = side + Math.sin(now * 0.6 + i * 2) * 0.5
+    const [x, z] = [mix('x') - Math.cos(mix('yaw')) * drift, mix('z') + Math.sin(mix('yaw')) * drift]
+    const y = mix('y') + Math.sin(now * 0.8 + i * 3) * 0.35
+    dolphin.mesh.position.set(x, Math.max(y, floorAt(x, z) + 0.8), z)
+    dolphin.pose(mix('yaw'), mix('pitch'), mix('roll'), effort, steering.turn * 0.2, dt)
+  })
+}
+
+function film(dt: number) {
+  const level = swimmer.pitch * 0.85
+  ahead.set(Math.sin(swimmer.yaw) * Math.cos(level), Math.sin(level), Math.cos(swimmer.yaw) * Math.cos(level))
+  // A tall, narrow screen needs more distance to show the reef on either side.
+  const back = camera.aspect < 1 ? 7.4 : 5.4
+  wanted.copy(at).addScaledVector(ahead, -back)
+  wanted.y += 2.7
+  eye.lerp(wanted, 1 - Math.exp(-5.5 * dt))
+  eye.y = Math.max(eye.y, floorAt(eye.x, eye.z) + 0.9)
+  camera.position.copy(eye)
+  // Never sit right in the waterline.
+  if (Math.abs(eye.y) < 0.45) camera.position.y = eye.y < 0 ? -0.45 : 0.45
+  look.copy(at).addScaledVector(ahead, 4)
+  look.y += 0.3
+  camera.lookAt(look)
+  camera.rotateZ(steering.turn * 0.07)
+  const wide = (camera.aspect < 1 ? 74 : 60) + effort * 9
+  camera.fov += (wide - camera.fov) * (1 - Math.exp(-4 * dt))
+  camera.updateProjectionMatrix()
+  camera.updateMatrixWorld()
+}
+
+let last = performance.now()
+renderer.setAnimationLoop((now) => {
+  const elapsed = (now - last) / 1000
+  last = now
+  keepSmooth(elapsed)
+  const dt = Math.min(Math.max(elapsed, 0), 0.05)
+  sea.time.value += dt
+  play(dt)
+  film(dt)
+  const under = camera.position.y < 0
+  sea.under.value = under ? 1 : 0
+  fog.near = sea.time.value
+  fog.far = sea.under.value
+  world.update(dt)
+  fish.update(at, floorAt, dt)
+  bubbles.update(camera, dt)
+  flare.update(camera, under)
+  sound.update(under)
+  renderer.render(scene, camera)
+
+  if (sea.time.value > quietAt) find('notice').hidden = true
+  show('pearls', `${found}/${world.pearls.length}`)
+  show('leaps', String(leaps))
+  const air = Math.round(swimmer.air * 100)
+  const tube = find('air')
+  if (tube.ariaValueNow !== String(air)) {
+    tube.ariaValueNow = String(air)
+    tube.classList.toggle('low', air < 30)
+    ;(tube.firstElementChild as HTMLElement).style.width = `${air}%`
+  }
+  // For the browser test.
+  canvas.dataset.yaw = swimmer.yaw.toFixed(3)
+  canvas.dataset.pitch = swimmer.pitch.toFixed(3)
+})
+
+if (import.meta.env.DEV) Object.assign(window, { reef: { swimmer, pearls: world.pearls } })

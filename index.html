@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Dolphin Reef</title>
+    <meta name="description" content="Tilt your device to swim a dolphin through a glossy, mid-2000s reef." />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0a8fd0" />
+  </head>
+  <body>
+    <canvas id="sea" aria-label="A dolphin swimming through a reef"></canvas>
+
+    <section id="intro" class="glass">
+      <h1>Dolphin Reef</h1>
+      <p>Turn your device like a steering wheel. Tip the top edge toward you to rise, away to dive.
+        Hold the screen to sprint, and leap out of the water.</p>
+      <button id="dive" class="gel">Dive in</button>
+      <p class="keys">No tilt? Steer with the mouse, a finger or the arrow keys. Space sprints.</p>
+    </section>
+
+    <p id="notice" class="glass" role="status" hidden></p>
+
+    <aside id="hud" class="glass" hidden>
+      <div class="air" title="Air">
+        <span>Air</span>
+        <div class="tube" id="air" role="meter" aria-label="Air" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+      </div>
+      <div class="count"><i class="orb pearl"></i><b id="pearls">0</b><span>pearls</span></div>
+      <div class="count"><i class="orb leap"></i><b id="leaps">0</b><span>leaps</span></div>
+      <div class="tools">
+        <button id="center" title="Make the way you hold it now the middle (C)">Recenter</button>
+        <button id="sound" aria-pressed="true" title="Sound (M)">Sound</button>
+        <button id="full" title="Full screen (F)">Full screen</button>
+      </div>
+    </aside>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
