@@ -340,6 +340,7 @@ renderer.setAnimationLoop((now) => {
   // For the browser test.
   canvas.dataset.yaw = swimmer.yaw.toFixed(3)
   canvas.dataset.pitch = swimmer.pitch.toFixed(3)
+  if (levelLean !== undefined) canvas.dataset.level = levelLean.toFixed(1)
 })
 
 if (import.meta.env.DEV) Object.assign(window, { reef: { swimmer, pearls: world.pearls, info: renderer.info } })

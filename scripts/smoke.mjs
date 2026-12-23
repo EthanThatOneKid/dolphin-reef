@@ -52,7 +52,8 @@ try {
     await phone.screenshot({ path: 'screenshots/phone-intro.png' })
     await phone.getByRole('button', { name: 'Dive in' }).click()
     await tilt(phone, 50, 0)
-    await phone.waitForTimeout(1500)
+    // Software graphics can take a second per frame, so wait for the game to note what level is.
+    await phone.waitForFunction(() => document.getElementById('sea').dataset.level === '40.0')
     const before = await heading(phone)
     // Turned clockwise and tipped toward the player: right (yaw falls) and up, at the same time.
     await tilt(phone, 62, 43)
