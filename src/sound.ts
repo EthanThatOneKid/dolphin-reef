@@ -87,6 +87,17 @@ export class Sound {
     source.stop(now + 0.9)
   }
 
+  /** bump is a soft knock against something solid. */
+  bump(force: number) {
+    const now = this.#context?.currentTime
+    if (now !== undefined) this.#tone('sine', 170, 62, now, 0.004, 0.22, Math.min(0.35, force * 0.03))
+  }
+
+  /** cheer is a run of chimes, longer for better tricks. */
+  cheer(notes: number) {
+    for (let i = 0; i < Math.min(notes, CHIMES.length); i++) this.#chime(CHIMES[i] * 1.5, 0.12, i * 0.07)
+  }
+
   /** call is a dolphin's whistle. */
   call() {
     const context = this.#context
@@ -97,9 +108,9 @@ export class Sound {
     }
   }
 
-  #chime(pitch: number, volume: number) {
+  #chime(pitch: number, volume: number, wait = 0) {
     if (!this.#context) return
-    const now = this.#context.currentTime
+    const now = this.#context.currentTime + wait
     this.#tone('sine', pitch, pitch, now, 0.005, 1.5, volume, 0, this.#echo)
     this.#tone('sine', pitch * 2.76, pitch * 2.76, now, 0.005, 0.4, volume * 0.3, 0, this.#echo)
   }

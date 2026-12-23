@@ -1,0 +1,65 @@
+import { BufferAttribute, Color, Mesh, MeshStandardMaterial, PlaneGeometry, Vector3 } from 'three'
+
+/** seeded gives the same "random" numbers every time, so the reef is always the same reef. */
+export function seeded(seed: number): () => number {
+  return () => {
+    seed = seed + 0x6d2b79f5 | 0
+    let t = Math.imul(seed ^ seed >>> 15, 1 | seed)
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t
+    return ((t ^ t >>> 14) >>> 0) / 4294967296
+  }
+}
+
+function hash(x: number, z: number) {
+  const value = Math.sin(x * 127.1 + z * 311.7) * 43758.5453
+  return value - Math.floor(value)
+}
+
+/** noise is smooth randomness from 0 to 1. */
+export function noise(x: number, z: number) {
+  const [ix, iz] = [Math.floor(x), Math.floor(z)]
+  const [fx, fz] = [x - ix, z - iz]
+  const [u, v] = [fx * fx * (3 - 2 * fx), fz * fz * (3 - 2 * fz)]
+  const near = hash(ix, iz) * (1 - u) + hash(ix + 1, iz) * u
+  const far = hash(ix, iz + 1) * (1 - u) + hash(ix + 1, iz + 1) * u
+  return near * (1 - v) + far * v
+}
+
+// Hills that break the surface: x, z, height above the sea bed, width.
+export const ISLANDS = [[-95, 95, 42, 30], [120, 60, 39, 25], [70, -125, 44, 32], [-125, -70, 38, 24]] as const
+/** CITY is the middle of the domed city. */
+export const CITY = new Vector3(48, 0, 62)
+
+/** floorAt is the height of the ground. The water's surface is 0. */
+export function floorAt(x: number, z: number): number {
+  let y = -24 + noise(x * 0.017 + 9, z * 0.017) * 13 + noise(x * 0.06, z * 0.06 + 4) * 3.4 + noise(x * 0.21, z * 0.21) * 0.8 - 8
+  // A shallow garden to start in.
+  y += 7 * Math.exp(-(x * x + (z - 6) ** 2) / 1400)
+  for (const [ix, iz, height, width] of ISLANDS) y += height * Math.exp(-((x - ix) ** 2 + (z - iz) ** 2) / (width * width))
+  // Level ground under the city.
+  const city = Math.exp(-((x - CITY.x) ** 2 + (z - CITY.z) ** 2) / 700)
+  y += (-24 - y) * Math.min(1, city * 1.5)
+  return y - Math.max(0, Math.hypot(x, z) - 215) * 0.35
+}
+
+/** newTerrain is the sea bed and the islands. */
+export function newTerrain() {
+  const geometry = new PlaneGeometry(640, 640, 180, 180).rotateX(-Math.PI / 2)
+  const points = geometry.getAttribute('position') as BufferAttribute
+  const colors = new Float32Array(points.count * 3)
+  const [sand, pale, rock, grass, lime] = ['#f3e6b8', '#fffbe6', '#6fae9f', '#3fae12', '#a4e02c'].map((hex) => new Color(hex))
+  const color = new Color()
+  for (let i = 0; i < points.count; i++) {
+    const [x, z] = [points.getX(i), points.getZ(i)]
+    const y = floorAt(x, z)
+    points.setY(i, y)
+    const patch = noise(x * 0.08 + 40, z * 0.08)
+    color.copy(sand).lerp(pale, patch)
+    if (y < -3) color.lerp(rock, Math.min(1, Math.max(0, noise(x * 0.05, z * 0.05 + 70) * 3 - 1.45)) * 0.75)
+    if (y > 1.1) color.copy(grass).lerp(lime, patch)
+    color.toArray(colors, i * 3)
+  }
+  geometry.setAttribute('color', new BufferAttribute(colors, 3))
+  geometry.computeVertexNormals()
+  return new Mesh(geometry, new MeshStandardMaterial({ vertexColors: true, roughness: 0.95, envMapIntensity: 0.5 }))
+}

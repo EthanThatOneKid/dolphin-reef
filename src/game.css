@@ -57,7 +57,7 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 .air, .count, .tools { display: flex; align-items: center; gap: 6px; }
 .count b { font-size: 17px; line-height: 1; font-weight: 600; font-variant-numeric: tabular-nums; }
 .tube {
-  width: 118px; height: 15px; padding: 1px; border-radius: 99px; border: 1px solid #3b7393; overflow: hidden;
+  width: 96px; height: 15px; padding: 1px; border-radius: 99px; border: 1px solid #3b7393; overflow: hidden;
   background: linear-gradient(#b9d3de, #f4fbfd); position: relative;
 }
 .tube i {
@@ -65,6 +65,7 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
   background: linear-gradient(#c9f59b, #62cf1b 48%, #37ad06 50%, #a4ee4d);
 }
 .tube.low i { background: linear-gradient(#ffd9a0, #ff9b21 48%, #ef7300 50%, #ffc65a); }
+.tube.blue i { background: linear-gradient(#b5f1ff, #22b8f2 48%, #0786d3 50%, #74e4ff); }
 .orb { width: 17px; height: 17px; border-radius: 50%; box-shadow: 0 1px 3px rgb(0 40 80 / .5); }
 .pearl { background: radial-gradient(60% 34% at 50% 23%, #fff, transparent), radial-gradient(at 50% 100%, #fff29a, #ffab10 70%, #d97700); }
 .leap { background: radial-gradient(60% 34% at 50% 23%, #fff, transparent), radial-gradient(at 50% 100%, #8ff6ff, #0a9fe6 70%, #0468b3); }
@@ -81,7 +82,7 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 
 @media (max-width: 620px) {
   #hud { gap: 10px 14px; flex-wrap: wrap; justify-content: center; border-radius: 18px; padding: 7px 12px; width: calc(100vw - 20px); }
-  .tube { width: 84px; }
+  .tube { width: 72px; }
 }
 @media (max-height: 460px) {
   h1 { font-size: 28px; }

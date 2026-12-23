@@ -13,12 +13,12 @@ const BODY: readonly Station[] = [
   [-0.9, 0.2, 0.165, 0.145], [-1.2, 0.125, 0.1, 0.075], [-1.42, 0.07, 0.06, 0.045], [-1.56, 0.02, 0.02, 0.02],
 ]
 const RINGS = 84
-const SIDES = 36
+const SIDES = 48
 
-const BACK = new Color('#1269b8')
+const BACK = new Color('#0b4c9e')
 const FLANK = new Color('#54b5ec')
 const BELLY = new Color('#f4fcff')
-const FIN = new Color('#0f5da8')
+const FIN = new Color('#0a4288')
 
 function catmull(a: number, b: number, c: number, d: number, t: number) {
   return 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3)
@@ -66,9 +66,10 @@ function body() {
     const angle = around * Math.PI * 2
     const side = Math.cos(angle)
     const up = Math.sin(angle)
-    // The pale belly sweeps up behind the eye and narrows toward the tail.
-    const line = up + 0.12 * Math.sin(z * 2.6 + 0.6) + smooth(0.35, -0.75, z) * 0.75
-    const color = BELLY.clone().lerp(FLANK, smooth(-0.42, -0.12, line)).lerp(BACK, smooth(0.12, 0.62, line))
+    // The pale belly sweeps up behind the eye and narrows toward the tail. It climbs
+    // the flanks far enough to edge the dark back when seen from behind and above.
+    const line = up + 0.12 * Math.sin(z * 2.6 + 0.6) + smooth(0.35, -0.75, z) * 0.5
+    const color = BELLY.clone().lerp(FLANK, smooth(-0.26, 0.08, line)).lerp(BACK, smooth(0.16, 0.54, line))
     return { point: new Vector3(side * width, up * (up > 0 ? top : bottom), z), color }
   })
 }
@@ -117,27 +118,55 @@ function build() {
       painted(new TubeGeometry(new CatmullRomCurve3([
         new Vector3(side * 0.03, -0.012, 1.548), new Vector3(side * 0.078, -0.016, 1.44), new Vector3(side * 0.094, -0.02, 1.3),
         new Vector3(side * 0.125, -0.028, 1.18), new Vector3(side * 0.182, -0.005, 1.07),
-      ]), 26, 0.0055, 5), new Color('#0b3f73')),
+      ]), 26, 0.0055, 5), new Color('#082f5c')),
     )
   }
   return mergeGeometries(parts)
 }
+
+/**
+ * SKIN_LIGHT is the net of sunlight on a dolphin's back. The pattern lies in body
+ * space, because one fixed in the world would race over the skin at swimming speed.
+ * It changes shape with time, like light through waves, and uTravel slides it
+ * gently from nose to tail as the dolphin moves. World position isn't used for
+ * that: turning would then swing the pattern sideways.
+ */
+const SKIN_LIGHT = `
+  uniform float uTravel;
+  varying vec3 vSkin;
+  float skinLight(vec3 skin, float t) {
+    // Leaning on y slants the light, so it doesn't smear into straight streaks down the flanks.
+    vec2 p = vec2((skin.x + skin.y * 0.5) * 4.0 + 1.0, (skin.z + skin.y * 0.25 + uTravel) * 6.0);
+    for (int i = 0; i < 3; i++) {
+      p += sin(p.yx * 1.3 + vec2(t * 0.8, -t * 0.6) + float(i) * 1.9) * 0.45;
+    }
+    float web = max(1.0 - abs(sin(p.x) + sin(p.y)) * 0.5, 0.0);
+    // A crisp line inside a soft glow.
+    return min(pow(web, 16.0) + pow(web, 5.0) * 0.3, 1.0);
+  }
+`
 
 let shared: BufferGeometry | undefined
 
 /** Dolphin is a mesh that swims: beat its tail with "phase" and bend it with "curl". */
 export class Dolphin {
   mesh: Mesh
-  #motion = { phase: { value: 0 }, beat: { value: 0.12 }, curl: { value: 0 } }
+  // Travel starts anywhere, so no two dolphins wear the same pattern.
+  #motion = { phase: { value: 0 }, beat: { value: 0.12 }, curl: { value: 0 }, travel: { value: Math.random() * 40 } }
+  #last = new Vector3()
 
   constructor() {
     const material = new MeshStandardMaterial({ vertexColors: true, roughness: 0.2, metalness: 0.08, envMapIntensity: 0.85 })
+    // The sea's own ripples are sized for the sea floor. See installWater.
+    material.defines = { ...material.defines, OWN_CAUSTIC: '' }
     material.onBeforeCompile = (shader) => {
       shader.uniforms.uPhase = this.#motion.phase
       shader.uniforms.uBeat = this.#motion.beat
       shader.uniforms.uCurl = this.#motion.curl
+      shader.uniforms.uTravel = this.#motion.travel
       shader.vertexShader = `
         uniform float uPhase, uBeat, uCurl;
+        varying vec3 vSkin;
         vec2 bend(float z) {
           float w = clamp((1.0 - z) / 2.5, 0.0, 1.2);
           float nod = 0.12 * (1.0 - smoothstep(0.0, 0.5, w));
@@ -149,11 +178,19 @@ export class Dolphin {
           objectNormal.z -= dot(objectNormal.xy, slope);
           objectNormal = normalize(objectNormal);`)
         .replace('#include <begin_vertex>', `#include <begin_vertex>
+          vSkin = position;
           transformed.xy += bend(position.z);`)
-      // A pale rim, like light wrapping round wet skin.
-      shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+      // A pale rim, like light wrapping round wet skin, then the light from the waves above.
+      shader.fragmentShader = SKIN_LIGHT + shader.fragmentShader.replace('#include <opaque_fragment>', `
           float rim = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0);
           outgoingLight += vec3(0.25, 0.7, 0.9) * rim * 0.55;
+          #ifdef USE_FOG
+            // Here fogNear is the time, and the view matrix's second column is the world's up.
+            float skinHeight = cameraPosition.y + vFogRay.y;
+            float skinLit = smoothstep(0.05, 0.75, dot(normal, viewMatrix[1].xyz));
+            skinLit *= (1.0 - smoothstep(-0.5, 0.0, skinHeight)) * exp(min(skinHeight, 0.0) * 0.03);
+            outgoingLight += vec3(0.75, 0.97, 1.0) * skinLight(vSkin, fogNear) * skinLit * 0.95;
+          #endif
           #include <opaque_fragment>`)
     }
     this.mesh = new Mesh(shared ??= build(), material)
@@ -161,11 +198,13 @@ export class Dolphin {
     this.mesh.frustumCulled = false
   }
 
-  /** pose advances the tail beat and sets which way the dolphin points. */
+  /** pose advances the tail beat and sets which way the dolphin points. Move the mesh first. */
   pose(yaw: number, pitch: number, roll: number, effort: number, curl: number, dt: number) {
     this.mesh.rotation.set(-pitch, yaw, roll)
     this.#motion.phase.value += dt * (4 + effort * 9)
     this.#motion.beat.value = 0.13 + effort * 0.13
     this.#motion.curl.value = curl
+    this.#motion.travel.value += this.#last.distanceTo(this.mesh.position) * 0.04
+    this.#last.copy(this.mesh.position)
   }
 }
