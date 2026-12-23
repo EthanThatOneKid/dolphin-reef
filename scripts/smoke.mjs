@@ -38,8 +38,12 @@ const heading = (page) => page.evaluate(() => {
   const { yaw, pitch } = document.getElementById('sea').dataset
   return { yaw: Number(yaw), pitch: Number(pitch) }
 })
+// Keeps sending the reading, as a real sensor does: one sent before permission arrives is lost.
 const tilt = (page, beta, gamma) => page.evaluate(([beta, gamma]) => {
-  dispatchEvent(new DeviceOrientationEvent('deviceorientation', { alpha: 0, beta, gamma }))
+  clearInterval(window.fakeSensor)
+  window.fakeSensor = setInterval(() => {
+    dispatchEvent(new DeviceOrientationEvent('deviceorientation', { alpha: 0, beta, gamma }))
+  }, 50)
 }, [beta, gamma])
 
 try {
@@ -77,6 +81,7 @@ try {
   console.log('smoke test passed')
 } catch (error) {
   console.error('page errors:', errors)
+  for (const page of browser.contexts().flatMap((context) => context.pages())) console.error('heading:', await heading(page))
   throw error
 } finally {
   await browser.close()
