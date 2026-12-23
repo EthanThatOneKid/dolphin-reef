@@ -1,11 +1,13 @@
 // Plays the built game with made-up tilt readings and checks that the dolphin follows.
 // Needs `npm run build` first, and Playwright (CI installs it).
+// Pass "phone" or "laptop" to run only that half.
 import assert from 'node:assert/strict'
 import { mkdir, readFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { extname, join } from 'node:path'
 import { chromium } from 'playwright'
 
+const only = process.argv[2]
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
 const server = createServer(async (request, response) => {
   const path = new URL(request.url, 'http://x').pathname
@@ -41,31 +43,35 @@ const tilt = (page, beta, gamma) => page.evaluate(([beta, gamma]) => {
 }, [beta, gamma])
 
 try {
-  const phone = await open(390, 844, true)
-  await phone.screenshot({ path: 'screenshots/phone-intro.png' })
-  await phone.getByRole('button', { name: 'Dive in' }).click()
-  await tilt(phone, 50, 0)
-  await phone.waitForTimeout(1500)
-  const before = await heading(phone)
-  // Turned clockwise and tipped toward the player: right (yaw falls) and up, at the same time.
-  await tilt(phone, 62, 43)
-  await phone.waitForFunction(({ yaw, pitch }) => {
-    const { dataset } = document.getElementById('sea')
-    return Number(dataset.yaw) < yaw - 0.25 && Number(dataset.pitch) > pitch + 0.2
-  }, before)
-  await phone.screenshot({ path: 'screenshots/phone-play.png' })
-  const extra = await phone.evaluate(() => document.documentElement.scrollWidth - innerWidth)
-  assert.ok(extra <= 0, `page is ${extra}px too wide`)
-  await phone.close()
+  if (only !== 'laptop') {
+    const phone = await open(390, 844, true)
+    await phone.screenshot({ path: 'screenshots/phone-intro.png' })
+    await phone.getByRole('button', { name: 'Dive in' }).click()
+    await tilt(phone, 50, 0)
+    await phone.waitForTimeout(1500)
+    const before = await heading(phone)
+    // Turned clockwise and tipped toward the player: right (yaw falls) and up, at the same time.
+    await tilt(phone, 62, 43)
+    await phone.waitForFunction(({ yaw, pitch }) => {
+      const { dataset } = document.getElementById('sea')
+      return Number(dataset.yaw) < yaw - 0.25 && Number(dataset.pitch) > pitch + 0.2
+    }, before)
+    await phone.screenshot({ path: 'screenshots/phone-play.png' })
+    const extra = await phone.evaluate(() => document.documentElement.scrollWidth - innerWidth)
+    assert.ok(extra <= 0, `page is ${extra}px too wide`)
+    await phone.close()
+  }
 
-  const laptop = await open(1280, 720, false)
-  await laptop.screenshot({ path: 'screenshots/laptop-intro.png' })
-  await laptop.getByRole('button', { name: 'Dive in' }).click()
-  const start = await heading(laptop)
-  await laptop.keyboard.down('ArrowLeft')
-  await laptop.waitForFunction((yaw) => Number(document.getElementById('sea').dataset.yaw) > yaw + 0.25, start.yaw)
-  await laptop.keyboard.up('ArrowLeft')
-  await laptop.screenshot({ path: 'screenshots/laptop-play.png' })
+  if (only !== 'phone') {
+    const laptop = await open(1280, 720, false)
+    await laptop.screenshot({ path: 'screenshots/laptop-intro.png' })
+    await laptop.getByRole('button', { name: 'Dive in' }).click()
+    const start = await heading(laptop)
+    await laptop.keyboard.down('ArrowLeft')
+    await laptop.waitForFunction((yaw) => Number(document.getElementById('sea').dataset.yaw) > yaw + 0.25, start.yaw)
+    await laptop.keyboard.up('ArrowLeft')
+    await laptop.screenshot({ path: 'screenshots/laptop-play.png' })
+  }
 
   assert.deepEqual(errors, [])
   console.log('smoke test passed')

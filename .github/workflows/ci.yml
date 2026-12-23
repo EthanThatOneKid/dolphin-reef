@@ -24,6 +24,10 @@ jobs:
 
   browser:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [phone, laptop]
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -35,9 +39,9 @@ jobs:
       - run: npm run build
       - run: npm install --no-save --ignore-scripts playwright@1.66.1
       - run: npx playwright install --with-deps --only-shell chromium
-      - run: node scripts/smoke.mjs
+      - run: node scripts/smoke.mjs ${{ matrix.device }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: screenshots
+          name: screenshots-${{ matrix.device }}
           path: screenshots/

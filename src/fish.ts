@@ -18,7 +18,7 @@ const SCHOOLS = 4
 const EACH = 16
 
 function fishShape(paint: Paint, tall: number): BufferGeometry {
-  const geometry = new SphereGeometry(1, 22, 26).rotateX(Math.PI / 2)
+  const geometry = new SphereGeometry(1, 12, 20).rotateX(Math.PI / 2)
   const points = geometry.getAttribute('position') as BufferAttribute
   const colors = new Float32Array(points.count * 3)
   const color = new Color()
@@ -38,7 +38,7 @@ function fishShape(paint: Paint, tall: number): BufferGeometry {
   const parts: BufferGeometry[] = [geometry.deleteAttribute('uv')]
   for (const side of [-1, 1]) {
     for (const [size, out, hex] of [[0.1, 0.09, '#ffffff'], [0.066, 0.135, '#06101c']] as const) {
-      const eye = new SphereGeometry(size, 12, 8).deleteAttribute('uv').translate(side * out, 0.2 * tall, 0.68)
+      const eye = new SphereGeometry(size, 7, 5).deleteAttribute('uv').translate(side * out, 0.2 * tall, 0.68)
       const paints = new Float32Array(eye.getAttribute('position').count * 3)
       for (let i = 0; i < paints.length; i += 3) color.set(hex).toArray(paints, i)
       parts.push(eye.setAttribute('color', new BufferAttribute(paints, 3)))

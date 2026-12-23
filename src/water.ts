@@ -114,7 +114,7 @@ export function newBackdrop() {
 
 /** newSurface is the top of the water, seen from both sides. It follows the camera. */
 export function newSurface() {
-  const geometry = new PlaneGeometry(1400, 1400, 200, 200).rotateX(-Math.PI / 2)
+  const geometry = new PlaneGeometry(1400, 1400, 130, 130).rotateX(-Math.PI / 2)
   // Pull the points toward the middle, where the waves can be seen.
   const points = geometry.getAttribute('position') as BufferAttribute
   for (let i = 0; i < points.count; i++) {

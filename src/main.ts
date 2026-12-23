@@ -192,11 +192,12 @@ resize()
 /** Lower the resolution on slow graphics rather than drop frames. */
 let [slow, frames] = [0, 0]
 function keepSmooth(elapsed: number) {
-  if (elapsed > 0.25) return
+  // A gap this long means the tab was hidden.
+  if (elapsed > 3) return
   slow += elapsed
-  if (++frames < 45) return
-  if (slow / frames > 1 / 42 && sharpness > 0.6) {
-    sharpness = Math.max(0.6, sharpness * 0.82)
+  if (++frames < 45 && slow < 1.5) return
+  if (slow / frames > 1 / 42 && sharpness > 0.5) {
+    sharpness = Math.max(0.5, sharpness * (slow / frames > 0.1 ? 0.6 : 0.82))
     resize()
   }
   slow = frames = 0
@@ -319,7 +320,7 @@ renderer.setAnimationLoop((now) => {
   sea.under.value = under ? 1 : 0
   fog.near = sea.time.value
   fog.far = sea.under.value
-  world.update(dt)
+  world.update(camera.position, dt)
   fish.update(at, floorAt, dt)
   bubbles.update(camera, dt)
   flare.update(camera, under)
@@ -341,4 +342,4 @@ renderer.setAnimationLoop((now) => {
   canvas.dataset.pitch = swimmer.pitch.toFixed(3)
 })
 
-if (import.meta.env.DEV) Object.assign(window, { reef: { swimmer, pearls: world.pearls } })
+if (import.meta.env.DEV) Object.assign(window, { reef: { swimmer, pearls: world.pearls, info: renderer.info } })

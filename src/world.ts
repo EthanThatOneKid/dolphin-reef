@@ -49,7 +49,7 @@ export function floorAt(x: number, z: number): number {
 }
 
 function terrain() {
-  const geometry = new PlaneGeometry(640, 640, 230, 230).rotateX(-Math.PI / 2)
+  const geometry = new PlaneGeometry(640, 640, 180, 180).rotateX(-Math.PI / 2)
   const points = geometry.getAttribute('position') as BufferAttribute
   const colors = new Float32Array(points.count * 3)
   const [sand, pale, rock, grass, lime] = ['#f3e6b8', '#fffbe6', '#6fae9f', '#3fae12', '#a4e02c'].map((hex) => new Color(hex))
@@ -74,8 +74,8 @@ function limb(from: Vector3, to: Vector3, thick: number, thin: number) {
   const along = new Vector3().subVectors(to, from)
   const length = along.length()
   const turn = new Quaternion().setFromUnitVectors(UP, along.normalize())
-  const stick = new CylinderGeometry(thin, thick, length, 7, 1, true).translate(0, length / 2, 0)
-  const tip = new SphereGeometry(thin, 7, 5).translate(0, length, 0)
+  const stick = new CylinderGeometry(thin, thick, length, 5, 1, true).translate(0, length / 2, 0)
+  const tip = new SphereGeometry(thin, 5, 3).translate(0, length, 0)
   return [stick, tip].map((part) => part.applyQuaternion(turn).translate(from.x, from.y, from.z))
 }
 
@@ -98,7 +98,7 @@ function branching(random: () => number) {
 }
 
 function brain() {
-  const geometry = mergeVertices(new SphereGeometry(1, 52, 30).deleteAttribute('uv').deleteAttribute('normal'))
+  const geometry = mergeVertices(new SphereGeometry(1, 32, 18).deleteAttribute('uv').deleteAttribute('normal'))
   const points = geometry.getAttribute('position') as BufferAttribute
   const point = new Vector3()
   for (let i = 0; i < points.count; i++) {
@@ -157,9 +157,35 @@ function swaying(material: MeshStandardMaterial, amount: number) {
   return material
 }
 
+type Plant = { matrix: Matrix4; color: Color }
+
+const REGION = 48
+/** Past this the water hides plants almost completely. */
+const PLANT_RANGE = 105
+
+/** plant draws many copies of one shape, split into regions so that only those in view cost anything. */
+function plant(scene: Scene, geometry: BufferGeometry, material: Material, plants: readonly Plant[]): InstancedMesh[] {
+  const regions = new Map<string, Plant[]>()
+  for (const item of plants) {
+    const [x, z] = [item.matrix.elements[12], item.matrix.elements[14]].map((value) => Math.floor(value / REGION))
+    const key = `${x},${z}`
+    regions.set(key, [...regions.get(key) ?? [], item])
+  }
+  return [...regions.values()].map((items) => {
+    const mesh = new InstancedMesh(geometry, material, items.length)
+    items.forEach(({ matrix, color }, i) => {
+      mesh.setMatrixAt(i, matrix)
+      mesh.setColorAt(i, color)
+    })
+    mesh.computeBoundingSphere()
+    scene.add(mesh)
+    return mesh
+  })
+}
+
 const GEL_COLORS = ['#ff2f92', '#ff6b1a', '#ffb400', '#a02bff', '#19c9ff', '#7be000', '#ff4f6d', '#ff86d0']
 
-function corals(scene: Scene, random: () => number) {
+function corals(scene: Scene, random: () => number): InstancedMesh[] {
   const gel = (extra = {}) => new MeshStandardMaterial({ roughness: 0.25, envMapIntensity: 0.9, side: DoubleSide, ...extra })
   const kinds: [BufferGeometry, MeshStandardMaterial, number, number][] = [
     [branching(random), gel(), 260, 1.5], [brain(), gel({ roughness: 0.4 }), 130, 1.35], [tubes(random), gel(), 190, 1.5],
@@ -170,11 +196,9 @@ function corals(scene: Scene, random: () => number) {
     const [angle, away] = [random() * 6.283, i < 9 ? 6 + i * 4 : 45 + random() * 145]
     return [Math.cos(angle) * away, Math.sin(angle) * away, 5 + random() * 9] as const
   })
-  const matrix = new Matrix4()
   const turn = new Quaternion()
-  const color = new Color()
-  kinds.forEach(([geometry, material, count, size], kind) => {
-    const mesh = new InstancedMesh(geometry, material, count)
+  return kinds.flatMap(([geometry, material, count, size], kind) => {
+    const plants: Plant[] = []
     for (let i = 0; i < count; i++) {
       let [x, y, z] = [0, 0, 0]
       do {
@@ -186,15 +210,16 @@ function corals(scene: Scene, random: () => number) {
       } while (y > -3 || Math.hypot(x - CITY.x, z - CITY.z) < 21)
       const scale = size * (0.6 + random() * 1.1)
       turn.setFromAxisAngle(UP, random() * 6.283)
-      mesh.setMatrixAt(i, matrix.compose(new Vector3(x, y - 0.1 * scale, z), turn, new Vector3(scale, scale, scale)))
-      mesh.setColorAt(i, color.set(GEL_COLORS[(Math.floor(random() * 4) + kind * 2) % GEL_COLORS.length]))
+      plants.push({
+        matrix: new Matrix4().compose(new Vector3(x, y - 0.1 * scale, z), turn, new Vector3(scale, scale, scale)),
+        color: new Color(GEL_COLORS[(Math.floor(random() * 4) + kind * 2) % GEL_COLORS.length]),
+      })
     }
-    mesh.frustumCulled = false
-    scene.add(mesh)
+    return plant(scene, geometry, material, plants)
   })
 }
 
-function grass(scene: Scene, random: () => number) {
+function grass(scene: Scene, random: () => number): InstancedMesh[] {
   const blade = new PlaneGeometry(0.17, 1, 1, 5).translate(0, 0.5, 0)
   const points = blade.getAttribute('position') as BufferAttribute
   for (let i = 0; i < points.count; i++) {
@@ -206,10 +231,9 @@ function grass(scene: Scene, random: () => number) {
   for (let i = 0; i < normals.count; i++) normals.setXYZ(i, 0, 1, 0)
   const material = swaying(new MeshStandardMaterial({ roughness: 0.45, side: DoubleSide }), 0.22)
   const count = 8000
-  const mesh = new InstancedMesh(blade, material, count)
-  const matrix = new Matrix4()
+  const plants: Plant[] = []
   const turn = new Quaternion()
-  const [dark, light, color] = [new Color('#2fa80c'), new Color('#c4f53a'), new Color()]
+  const [dark, light] = [new Color('#2fa80c'), new Color('#c4f53a')]
   const meadows = Array.from({ length: 26 }, (_, i) => {
     const [angle, away] = [random() * 6.283, i < 6 ? 8 + i * 5 : 40 + random() * 140]
     return [Math.cos(angle) * away, Math.sin(angle) * away, 4 + random() * 6] as const
@@ -221,11 +245,12 @@ function grass(scene: Scene, random: () => number) {
     const y = floorAt(x, z)
     const height = (0.8 + random() * 1.5) * (1.1 - away / spread * 0.6)
     turn.setFromAxisAngle(UP, random() * 6.283)
-    mesh.setMatrixAt(i, matrix.compose(new Vector3(x, y - 0.05, z), turn, new Vector3(1 + random() * 0.5, height, 1)))
-    mesh.setColorAt(i, color.copy(dark).lerp(light, random()))
+    plants.push({
+      matrix: new Matrix4().compose(new Vector3(x, y - 0.05, z), turn, new Vector3(1 + random() * 0.5, height, 1)),
+      color: dark.clone().lerp(light, random()),
+    })
   }
-  mesh.frustumCulled = false
-  scene.add(mesh)
+  return plant(scene, blade, material, plants)
 }
 
 /** facade paints a glass curtain wall: sky gradient, panes and a hard diagonal glare. */
@@ -354,12 +379,12 @@ function balloon(kit: Kit, stripe: string) {
 export class World {
   pearls: Pearl[] = []
   #kit = newKit()
+  #plants: InstancedMesh[]
   #floating: { group: Group; y: number }[] = []
 
   constructor(scene: Scene, random: () => number) {
     scene.add(terrain())
-    corals(scene, random)
-    grass(scene, random)
+    this.#plants = [...corals(scene, random), ...grass(scene, random)]
     this.#city(scene, random)
     this.#islands(scene, random)
     // The first bubble world hangs in view of the start.
@@ -454,7 +479,11 @@ export class World {
     }
   }
 
-  update(dt: number) {
+  update(viewer: Vector3, dt: number) {
+    for (const mesh of this.#plants) {
+      const { center, radius } = mesh.boundingSphere!
+      mesh.visible = center.distanceTo(viewer) - radius < PLANT_RANGE
+    }
     for (const rotor of this.#kit.spinners) rotor.rotation.z -= dt * 1.4
     this.#floating.forEach(({ group, y }, i) => {
       group.position.y = y + Math.sin(sea.time.value * 0.5 + i * 1.7) * 0.6
