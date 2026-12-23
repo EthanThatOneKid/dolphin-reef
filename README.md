@@ -1,5 +1,7 @@
 # Dolphin Reef
 
+Play it: <https://ethanthatonekid.github.io/dolphin-reef/>
+
 Swim a dolphin through a glossy, mid-2000s reef by tilting your device. Built with
 [three.js](https://threejs.org/) and Vite. Owner: @EthanThatOneKid.
 
