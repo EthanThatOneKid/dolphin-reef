@@ -5,11 +5,13 @@ import {
 import { Dolphin } from '@/dolphin'
 import { Fish } from '@/fish'
 import { Flare } from '@/flare'
+import { floorAt, seeded } from '@/ground'
 import { screenAngle, Sensors } from '@/sensors'
+import { Solids } from '@/solids'
 import { Sound } from '@/sound'
 import { leanOnScreen, newSwimmer, steerFromTilt, swim, type Steering } from '@/swim'
 import { Bubbles, installWater, newBackdrop, newSurface, sea, Shafts, SUN } from '@/water'
-import { floorAt, seeded, World } from '@/world'
+import { World } from '@/world'
 
 const find = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
 
@@ -37,7 +39,8 @@ sun.position.copy(SUN)
 scene.add(backdrop, sun, new HemisphereLight(new Color('#fbffff'), new Color('#4fa3c4'), 1.9))
 
 const random = seeded(2007)
-const world = new World(scene, random)
+const solids = new Solids()
+const world = new World(scene, random, solids)
 const fish = new Fish(scene, random, floorAt)
 const bubbles = new Bubbles(world.pearls)
 const player = new Dolphin()
