@@ -62,11 +62,28 @@ try {
       return Number(dataset.yaw) < yaw - 0.25 && Number(dataset.pitch) > pitch + 0.2
     }, before)
     await phone.screenshot({ path: 'screenshots/phone-play.png' })
+    await phone.evaluate(() => clearInterval(window.fakeSensor))
     const fits = async () => {
       const extra = await phone.evaluate(() => document.documentElement.scrollWidth - innerWidth)
       assert.ok(extra <= 0, `page is ${extra}px too wide`)
     }
     await fits()
+    // A save from before tricks had scores.
+    await phone.addInitScript(() => {
+      const saves = JSON.parse(localStorage.getItem('dolphin-reef worlds') ?? '{}')
+      if (!saves['2007']) return
+      saves['2007'].tricks = ['Backflip', 'Double backflip with a double barrel roll']
+      localStorage.setItem('dolphin-reef worlds', JSON.stringify(saves))
+    })
+    await phone.reload()
+    await phone.getByRole('button', { name: 'Resume world 2007' }).click()
+    await phone.getByRole('button', { name: /^Album/ }).click()
+    await phone.getByRole('button', { name: 'Tricks 2/12' }).click()
+    await phone.waitForFunction(() => document.querySelectorAll('.pages .tricks canvas').length === 12)
+    await phone.locator('.pages .tricks .card').nth(1).click()
+    await phone.getByText('Hint: Sprint out').waitFor()
+    await fits()
+    await phone.screenshot({ path: 'screenshots/phone-tricks.png' })
     await phone.reload()
     await phone.getByRole('button', { name: 'Resume world 2007' }).waitFor()
     await fits()
@@ -89,6 +106,10 @@ try {
     await laptop.waitForFunction((yaw) => Number(document.getElementById('sea').dataset.yaw) > yaw + 0.25, start.yaw)
     await laptop.keyboard.up('ArrowLeft')
     await laptop.screenshot({ path: 'screenshots/laptop-play.png' })
+    await laptop.keyboard.press('b')
+    await laptop.getByRole('button', { name: 'Tricks 0/12' }).click()
+    await laptop.waitForFunction(() => document.querySelectorAll('.pages .tricks canvas').length === 12)
+    await laptop.screenshot({ path: 'screenshots/laptop-tricks.png' })
     // The same browser comes back to the same world, also without the address.
     await laptop.goto(laptop.url().split('?')[0])
     await laptop.getByRole('button', { name: `Resume world ${seed}` }).waitFor()

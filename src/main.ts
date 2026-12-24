@@ -80,7 +80,9 @@ const flare = new Flare()
 scene.add(newSurface(), new Shafts().mesh, bubbles.mesh, player.mesh, flare.group, ...pod.map(({ dolphin }) => dolphin.mesh))
 
 const album = new Album(scene, saved?.found)
-const book = new Book(album, new Portraits(renderer, scene.environment))
+/** The best score of each trick landed in this world. */
+const best = new Map(Object.entries(saved?.tricks ?? {}))
+const book = new Book(album, new Portraits(renderer, scene.environment), best)
 const sensors = new Sensors()
 const sound = new Sound()
 const swimmer = { ...newSwimmer(), ...saved?.at }
@@ -379,7 +381,6 @@ const wake: Mark[] = []
 let [points, found, streak, streakUntil, effort, threaded, lift] = [0, 0, 0, 0, 0, 0, 0]
 let lowAir = false
 let justBackflips = 0
-const tricksDone = new Set(saved?.tricks)
 if (saved) {
   points = saved.points
   for (const i of saved.pearls) if (world.pearls[i]) world.pearls[i].taken = true
@@ -396,7 +397,7 @@ function keep() {
   // Always come back in open water, not halfway through a leap.
   if (!swimmer.airborne && !swimmer.loop && y < -1.5) resting = { x, y, z, yaw }
   worlds.save(seed, {
-    found: [...album.found], tricks: [...tricksDone], points, at: resting, played: Date.now(),
+    found: [...album.found], tricks: Object.fromEntries(best), points, at: resting, played: Date.now(),
     pearls: world.pearls.flatMap(({ taken }, i) => taken ? [i] : []),
   })
 }
@@ -519,10 +520,10 @@ function react(event: SwimEvent) {
   else if (event.trick) {
     // Hoops on the way multiply the trick.
     const { name, flips, rolls } = event.trick
-    const fresh = !tricksDone.has(name)
-    tricksDone.add(name)
+    const fresh = !best.has(name)
     // The first of each kind pays double.
     const worth = event.trick.points * (1 + threaded) * (fresh ? 2 : 1)
+    best.set(name, Math.max(worth, best.get(name) ?? 0))
     points += worth
     say(`${fresh ? 'New trick! ' : ''}${name}${threaded ? ` through ${threaded > 1 ? `${threaded} hoops` : 'the hoop'}` : ''} +${worth}`, 2.6)
     sound.cheer(2 + Math.abs(event.trick.flips) + Math.abs(event.trick.rolls))

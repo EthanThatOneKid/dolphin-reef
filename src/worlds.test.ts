@@ -9,7 +9,7 @@ function newShelf(start: Record<string, string> = {}): Shelf {
     removeItem: (key) => void kept.delete(key),
   }
 }
-const progress = (more: Partial<Save> = {}): Save => ({ found: [], tricks: [], pearls: [], points: 0, played: 1, ...more })
+const progress = (more: Partial<Save> = {}): Save => ({ found: [], tricks: {}, pearls: [], points: 0, played: 1, ...more })
 
 describe('seeds', () => {
   it('are numbers or words, and the same text is always the same world', () => {
@@ -50,6 +50,13 @@ describe('Worlds', () => {
     one.remove('1')
     other.save('2', progress({ points: 5 }))
     expect(new Worlds(shelf).list).toEqual([['2', { ...progress({ points: 5 }), at: undefined }]])
+  })
+
+  it('keeps the best scores, and still knows the tricks from before there were any', () => {
+    const shelf = newShelf({ 'dolphin-reef worlds': '{"1":{"found":["octopus"],"tricks":["Backflip","5x backflip"],"played":1}}' })
+    expect(new Worlds(shelf).load('1')).toMatchObject({ found: ['octopus'], tricks: { Backflip: 0, '5x backflip': 0 } })
+    new Worlds(shelf).save('1', progress({ tricks: { Backflip: 250 } }))
+    expect(new Worlds(shelf).load('1')?.tricks).toEqual({ Backflip: 250 })
   })
 
   it('makes up seeds that are not taken', () => {
