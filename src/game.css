@@ -136,6 +136,18 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 .story em { font-style: normal; font-weight: 600; color: var(--gem); }
 .story span { flex-basis: 100%; }
 .pages { overflow-y: auto; padding: 0 16px 14px; background: rgb(255 255 255 / .5); border-top: 1px solid rgb(255 255 255 / .9); }
+#album .tabs { display: flex; gap: 4px; }
+#album .tabs button {
+  border: 1px solid transparent; border-radius: 99px; background: none; padding: 4px 11px; cursor: pointer; font: inherit; font-size: 13px;
+  color: inherit; white-space: nowrap;
+}
+#album .tabs b { font-weight: 600; font-variant-numeric: tabular-nums; }
+#album .tabs [aria-pressed='true'] {
+  border-color: #4d9cc0; box-shadow: inset 0 0 0 1px #fff; background: linear-gradient(#fff, #d5f1fc 49%, #aee3f8 50%, #d8f8ff);
+}
+.trick { --gem: #0a8fb8; --glow: #c9fbff; }
+.pages .tricks { padding-top: 12px; }
+.card small { display: block; font-size: 11px; line-height: 1.3; }
 #album h3 { margin: 10px 0 5px; font-size: 14px; font-weight: 600; }
 #album h3 span { font-weight: 400; }
 #album h3 .full { color: #2b7d05; font-weight: 600; }
@@ -149,6 +161,8 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 .mystery b { opacity: .6; }
 
 @media (max-width: 620px) {
+  /* The tabs need the room, and say what it is. */
+  #album h2 { display: none; }
   #hud { gap: 10px 14px; flex-wrap: wrap; justify-content: center; border-radius: 18px; padding: 7px 12px; width: calc(100vw - 20px); }
   .tube { width: 72px; }
   /* Below the message, which takes up the width. */

@@ -5,8 +5,10 @@ export type Shelf = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 
 /** Save is how far the player got in one world. */
 export type Save = {
-  /** Creatures and tricks by name, and pearls by their number. */
-  found: string[]; tricks: string[]; pearls: number[]
+  /** Creatures by name, and pearls by their number. */
+  found: string[]; pearls: number[]
+  /** The best score of each trick that was landed. */
+  tricks: Record<string, number>
   points: number
   at?: { x: number; y: number; z: number; yaw: number }
   /** When it was last played, in milliseconds. */
@@ -40,13 +42,20 @@ const only = <T>(value: unknown, type: 'string' | 'number') =>
   Array.isArray(value) ? value.filter((item): item is T => typeof item === type) : []
 const number = (value: unknown) => Number.isFinite(value) ? value as number : 0
 
+/** scores reads the tricks. Saves from before there were scores only have a list of names. */
+function scores(value: unknown): Save['tricks'] {
+  const names = only<string>(value, 'string')
+  if (names.length || !isRecord(value)) return Object.fromEntries(names.map((name) => [name, 0]))
+  return Object.fromEntries(Object.entries(value).map(([name, best]) => [name, number(best)]))
+}
+
 /** read makes a save of whatever was stored, leaving out what makes no sense. */
 function read(value: unknown): Save | undefined {
   if (!isRecord(value)) return undefined
   const { at } = value
   const place = isRecord(at) && [at.x, at.y, at.z, at.yaw].every(Number.isFinite) ? at as Save['at'] : undefined
   return {
-    found: only<string>(value.found, 'string'), tricks: only<string>(value.tricks, 'string'),
+    found: only<string>(value.found, 'string'), tricks: scores(value.tricks),
     pearls: only<number>(value.pearls, 'number'), points: number(value.points), played: number(value.played), at: place,
   }
 }
@@ -123,7 +132,7 @@ export class Worlds {
       const found = only<string>(JSON.parse(this.#shelf?.getItem(OLD_ALBUM) ?? '[]'), 'string')
       if (!found.length) return
       const classic = String(CLASSIC)
-      if (!this.#kept.has(classic)) this.save(classic, { found, tricks: [], pearls: [], points: 0, played: Date.now() })
+      if (!this.#kept.has(classic)) this.save(classic, { found, tricks: {}, pearls: [], points: 0, played: Date.now() })
       this.#shelf?.removeItem(OLD_ALBUM)
     } catch {
       // Then there is nothing to adopt.

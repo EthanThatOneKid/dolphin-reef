@@ -29,11 +29,14 @@
     <dialog id="album" class="glass" aria-label="Album">
       <header>
         <h2>Album</h2>
-        <span class="total"></span>
+        <div class="tabs">
+          <button class="creatures" type="button">Creatures <b></b></button>
+          <button class="tricks" type="button">Tricks <b></b></button>
+        </div>
         <button class="close" type="button" aria-label="Close">×</button>
       </header>
       <p class="story"></p>
-      <div class="pages"></div>
+      <div class="pages"><div class="creatures"></div><div class="tricks"></div></div>
     </dialog>
 
     <p id="notice" class="glass" role="status" hidden></p>
@@ -50,7 +53,7 @@
       <div class="count"><i class="orb pearl"></i><b id="pearls">0</b><span>pearls</span></div>
       <div class="count"><i class="orb leap"></i><b id="points">0</b><span>points</span></div>
       <div class="tools">
-        <button id="book" title="The creatures you have met (B)">Album <b id="met">0</b></button>
+        <button id="book" title="The creatures you have met and the tricks you have landed (B)">Album <b id="met">0</b></button>
         <button id="switch" title="Save, and pick another world">Worlds</button>
         <button id="center" title="Make the way you hold it now the middle (C)">Recenter</button>
         <button id="sound" aria-pressed="true" title="Sound (M)">Sound</button>

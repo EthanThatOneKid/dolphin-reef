@@ -31,6 +31,9 @@ down to find out who lives in that hole in the sand.
 Swim up close to a creature and it goes in your album. The ones you haven't met stay a silhouette
 and a hint. Fill a page for a bonus.
 
+The **Tricks** page works the same way: 12 kinds of flips, rolls and both at once. Land one to see its
+picture and your best score.
+
 | Rarity | First meeting | For example |
 | --- | --- | --- |
 | Common | 100 points | Clownfish, moon jelly, hermit crab |
