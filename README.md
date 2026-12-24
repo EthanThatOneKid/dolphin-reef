@@ -103,7 +103,7 @@ to the address. The panel shows what the dolphin is doing and changes the number
 steering and camera as you play. They are kept in your browser. *Copy my changes* gives them as JSON, to put
 in `src/tuning.ts`.
 
-`npm run dev` starts a local server. `npm run build && npx wrangler deploy` puts the game online. Built with [three.js](https://threejs.org/) and Vite. Tilt
+`npm run dev` starts a local server. Every push to `main` goes live through Cloudflare Workers Builds. Built with [three.js](https://threejs.org/) and Vite. Tilt
 reading comes from [tilt-scope](https://github.com/EthanThatOneKid/tilt-scope). Animals live in
 `src/life`, the album in `src/album`, and `src/layout.ts` lays out the world of a seed. Owner: @EthanThatOneKid.
 
