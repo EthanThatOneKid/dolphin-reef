@@ -4,6 +4,7 @@ import {
 } from 'three'
 import { Album } from '@/album/album'
 import { Book } from '@/album/book'
+import type { DevPanel } from '@/dev'
 import { CREATURES, WORTH } from '@/album/creatures'
 import { Portraits } from '@/album/portraits'
 import { Dolphin } from '@/dolphin'
@@ -17,6 +18,7 @@ import { screenAngle, Sensors } from '@/sensors'
 import { Solids } from '@/solids'
 import { Sound } from '@/sound'
 import { boost, leanOnScreen, newSwimmer, steerFromTilt, swim, type Steering, type SwimEvent } from '@/swim'
+import { tuning } from '@/tuning'
 import { Bubbles, installWater, newBackdrop, newSurface, sea, Shafts, SUN } from '@/water'
 import { World } from '@/world'
 
@@ -134,8 +136,10 @@ for (const type of ['pointerup', 'pointercancel'] as const) {
 }
 canvas.addEventListener('contextmenu', (event) => event.preventDefault())
 
-const actions: Record<string, () => void> = { KeyB: openBook, KeyC: recenter, KeyM: toggleSound, KeyF: toggleFullScreen }
+const actions: Record<string, () => void> = { KeyB: openBook, KeyC: recenter, KeyM: toggleSound, KeyF: toggleFullScreen, Backquote: toggleDev }
 addEventListener('keydown', (event) => {
+  // Typing in the developer panel.
+  if (event.target instanceof HTMLInputElement) return
   if (event.ctrlKey || event.metaKey || event.altKey) return
   if (book.open) {
     if (event.code === 'KeyB') book.close()
@@ -156,6 +160,24 @@ function recenter() {
   if (sensors.tilt) steeredBy = 'tilt'
   say(sensors.tilt ? 'This is level now' : 'No tilt sensor is sending readings')
 }
+
+let dev: DevPanel | undefined
+/** toggleDev opens the developer panel, which is only fetched when asked for. */
+async function toggleDev() {
+  if (dev) return dev.toggle()
+  const { DevPanel } = await import('@/dev')
+  dev ??= new DevPanel({
+    swimmer,
+    goldHoop() {
+      const { x, z, yaw } = world.hoops.find(({ y }) => y > 4.5)!
+      Object.assign(swimmer, {
+        x: x - Math.sin(yaw) * 26, y: -12, z: z - Math.cos(yaw) * 26, yaw, pitch: 0, flip: 0, spin: 0, loop: 0,
+        vx: 0, vy: 0, vz: 0, airborne: false, beached: false,
+      })
+    },
+  })
+}
+if (new URLSearchParams(location.search).has('dev')) void toggleDev()
 
 function openBook() {
   keys.clear()
@@ -203,6 +225,9 @@ find('dive').addEventListener('click', () => {
 // --- Display ---------------------------------------------------------------
 
 let quietAt = 0
+let next: { text: string; at: number } | undefined
+/** later says something once the message before it has had its time. */
+const later = (text: string, wait: number) => { next = { text, at: sea.time.value + wait } }
 function say(text: string, seconds = 3) {
   find('notice').textContent = text
   find('notice').hidden = false
@@ -266,10 +291,12 @@ function keepSmooth(elapsed: number) {
 /** For filling a page of the album. */
 const PAGE_BONUS = 2000
 
-type Mark = { t: number; x: number; y: number; z: number; yaw: number; pitch: number; roll: number }
+type Mark = { t: number; x: number; y: number; z: number; yaw: number; pitch: number; roll: number; way: number }
 const wake: Mark[] = []
 let [points, found, streak, streakUntil, effort, threaded, lift] = [0, 0, 0, 0, 0, 0, 0]
 let lowAir = false
+let justBackflips = 0
+const tricksDone = new Set<string>()
 let cardUntil = 0
 const at = new Vector3(swimmer.x, swimmer.y, swimmer.z)
 const was = at.clone()
@@ -277,6 +304,9 @@ const eye = new Vector3(0, -5.2, -38)
 const look = new Vector3()
 const ahead = new Vector3()
 const wanted = new Vector3()
+/** Which way the camera looks. It swings after the dolphin, so that looping round never flips the picture. */
+const chase = { yaw: swimmer.yaw, pitch: 0 }
+const wrap = (radians: number) => Math.atan2(Math.sin(radians), Math.cos(radians))
 
 function splash(x: number, z: number, size: number) {
   bubbles.burst(x, 0.1, z, Math.round(40 * size), 6 * size, true)
@@ -299,7 +329,7 @@ const around: Around = {
 
 function play(dt: number) {
   const asked = started ? readSteering() : { turn: Math.sin(sea.time.value * 0.3) * 0.25, climb: Math.sin(sea.time.value * 0.5) * 0.12 }
-  const quick = 1 - Math.exp(-9 * dt)
+  const quick = 1 - Math.exp(-tuning.steering.quickness * dt)
   steering.turn += (asked.turn - steering.turn) * quick
   steering.climb += (asked.climb - steering.climb) * quick
   const sprint = started && (pointer.down || keys.has('Space') || keys.has('ShiftLeft'))
@@ -308,6 +338,14 @@ function play(dt: number) {
   const event = swim(swimmer, steering, sprint, dt, floorAt, solids)
   was.copy(at)
   at.set(swimmer.x, swimmer.y, swimmer.z)
+  if (event?.kind === 'leap') {
+    const help = started && hoops.help(at, { x: swimmer.vx, y: swimmer.vy, z: swimmer.vz })
+    if (help) {
+      swimmer.vx += help.x
+      swimmer.vy += help.y
+      swimmer.vz += help.z
+    }
+  }
   if (event) react(event)
   const hoop = started && hoops.pass(was, at)
   if (hoop) {
@@ -373,18 +411,25 @@ function react(event: SwimEvent) {
   if (!event.clean) say('Belly flop! Let go sooner to land nose first.', 2.2)
   else if (event.trick) {
     // Hoops on the way multiply the trick.
-    const worth = event.trick.points * (1 + threaded)
+    const { name, flips, rolls } = event.trick
+    const fresh = !tricksDone.has(name)
+    tricksDone.add(name)
+    // The first of each kind pays double.
+    const worth = event.trick.points * (1 + threaded) * (fresh ? 2 : 1)
     points += worth
-    say(`${event.trick.name}${threaded ? ` through ${threaded > 1 ? `${threaded} hoops` : 'the hoop'}` : ''} +${worth}`, 2.6)
+    say(`${fresh ? 'New trick! ' : ''}${name}${threaded ? ` through ${threaded > 1 ? `${threaded} hoops` : 'the hoop'}` : ''} +${worth}`, 2.6)
     sound.cheer(2 + Math.abs(event.trick.flips) + Math.abs(event.trick.rolls))
     if (worth >= 500) sound.call()
+    // Holding up to leap makes backflips come by themselves. The rest need telling.
+    justBackflips = flips > 0 && !rolls ? justBackflips + 1 : 0
+    if (justBackflips === 2) later('In the air, steer down for a frontflip, or left or right to roll', 2.8)
   } else if (event.peak > 4) say(`${event.peak.toFixed(1)} metres up!`, 1.6)
 }
 
 /** The pod swims where the player was a moment ago, so it follows through leaps too. */
 function followers(dt: number) {
   const now = sea.time.value
-  wake.push({ t: now, x: at.x, y: at.y, z: at.z, yaw: swimmer.yaw, pitch: swimmer.pitch + swimmer.flip, roll: swimmer.roll + swimmer.spin })
+  wake.push({ t: now, x: at.x, y: at.y, z: at.z, yaw: swimmer.yaw, pitch: swimmer.pitch + swimmer.flip, roll: swimmer.roll + swimmer.spin, way: chase.yaw })
   while (wake.length > 2 && wake[1].t < now - 1.2) wake.shift()
   pod.forEach(({ dolphin, delay, side }, i) => {
     let n = wake.length - 1
@@ -392,13 +437,14 @@ function followers(dt: number) {
     const [mark, next] = [wake[n], wake[Math.min(n + 1, wake.length - 1)]]
     const blend = next.t > mark.t ? Math.min(1, Math.max(0, (now - delay - mark.t) / (next.t - mark.t))) : 0
     const mix = (key: keyof Mark) => mark[key] + (next[key] - mark[key]) * blend
+    // At the end of a loop the same pose gets other angles, and halfway between the two is nonsense.
+    const renamed = Math.abs(wrap(next.yaw - mark.yaw)) > 1.5
     // Turns are the short way round: a finished flip drops a whole turn from one mark to the next.
     const turn = (key: 'yaw' | 'pitch' | 'roll') => {
-      const way = next[key] - mark[key]
-      return mark[key] + Math.atan2(Math.sin(way), Math.cos(way)) * blend
+      return renamed ? mark[key] : mark[key] + wrap(next[key] - mark[key]) * blend
     }
     const drift = side + Math.sin(now * 0.6 + i * 2) * 0.5
-    const [x, z] = [mix('x') - Math.cos(mix('yaw')) * drift, mix('z') + Math.sin(mix('yaw')) * drift]
+    const [x, z] = [mix('x') - Math.cos(mix('way')) * drift, mix('z') + Math.sin(mix('way')) * drift]
     const y = mix('y') + Math.sin(now * 0.8 + i * 3) * 0.35
     dolphin.mesh.position.set(x, Math.max(y, floorAt(x, z) + 0.8), z)
     solids.push(dolphin.mesh.position, 0.6)
@@ -406,26 +452,33 @@ function followers(dt: number) {
   })
 }
 
+const view = tuning.camera
 function film(dt: number) {
-  const level = swimmer.pitch * 0.85
-  ahead.set(Math.sin(swimmer.yaw) * Math.cos(level), Math.sin(level), Math.cos(swimmer.yaw) * Math.cos(level))
+  // Past straight up or down, the dolphin is on its way back.
+  const over = Math.abs(swimmer.pitch) > Math.PI / 2
+  const swing = wrap(swimmer.yaw + (over ? Math.PI : 0) - chase.yaw)
+  chase.yaw += Math.sign(swing) * Math.min(Math.abs(swing) * (1 - Math.exp(-view.swing * dt)), view.fastestSwing * dt)
+  // Leave the steepest part of a loop to the dolphin.
+  const level = Math.max(-view.steepest, Math.min(view.steepest, Math.asin(Math.sin(swimmer.pitch)) * view.climbShare))
+  chase.pitch += (level - chase.pitch) * (1 - Math.exp(-view.swing * dt))
+  ahead.set(Math.sin(chase.yaw) * Math.cos(chase.pitch), Math.sin(chase.pitch), Math.cos(chase.yaw) * Math.cos(chase.pitch))
   // A tall, narrow screen needs more distance to show the reef on either side.
-  const back = camera.aspect < 1 ? 7.4 : 5.4
+  const back = camera.aspect < 1 ? view.distanceTall : view.distance
   // Stand back in the air, so the whole trick is in view.
   lift += (Number(swimmer.airborne) - lift) * (1 - Math.exp(-3 * dt))
-  wanted.copy(at).addScaledVector(ahead, -back - lift * 2.5)
-  wanted.y += 2.7
-  eye.lerp(wanted, 1 - Math.exp(-5.5 * dt))
+  wanted.copy(at).addScaledVector(ahead, -back - lift * view.airDistance)
+  wanted.y += view.height
+  eye.lerp(wanted, 1 - Math.exp(-view.follow * dt))
   eye.y = Math.max(eye.y, floorAt(eye.x, eye.z) + 0.9)
   solids.push(eye, 0.5)
   camera.position.copy(eye)
   // Never sit right in the waterline.
   if (Math.abs(eye.y) < 0.45) camera.position.y = eye.y < 0 ? -0.45 : 0.45
-  look.copy(at).addScaledVector(ahead, 4)
+  look.copy(at).addScaledVector(ahead, view.lookAhead)
   look.y += 0.3
   camera.lookAt(look)
-  camera.rotateZ(steering.turn * 0.07)
-  const wide = (camera.aspect < 1 ? 74 : 60) + effort * 9
+  camera.rotateZ(steering.turn * view.lean)
+  const wide = (camera.aspect < 1 ? view.viewTall : view.view) + effort * view.sprintView
   camera.fov += (wide - camera.fov) * (1 - Math.exp(-4 * dt))
   camera.updateProjectionMatrix()
   camera.updateMatrixWorld()
@@ -438,7 +491,7 @@ renderer.setAnimationLoop((now) => {
   // The reef holds its breath while the album is open.
   if (book.open) return
   keepSmooth(elapsed)
-  const dt = Math.min(Math.max(elapsed, 0), 0.05)
+  const dt = Math.min(Math.max(elapsed, 0), 0.05) * tuning.game.speed
   sea.time.value += dt
   play(dt)
   film(dt)
@@ -447,7 +500,7 @@ renderer.setAnimationLoop((now) => {
   fog.near = sea.time.value
   fog.far = sea.under.value
   world.update(camera.position, dt)
-  hoops.update(dt)
+  hoops.update(dt, camera)
   fish.update(at, camera, floorAt, solids, dt)
   around.velocity.set(swimmer.vx, swimmer.vy, swimmer.vz)
   around.time = sea.time.value
@@ -458,8 +511,13 @@ renderer.setAnimationLoop((now) => {
   flare.update(camera, under)
   sound.update(under)
   renderer.render(scene, camera)
+  dev?.update()
 
   if (sea.time.value > quietAt) find('notice').hidden = true
+  if (next && sea.time.value > next.at) {
+    say(next.text, 5)
+    next = undefined
+  }
   if (sea.time.value > cardUntil) find('find').hidden = true
   show('met', `${album.found.size}/${CREATURES.size}`)
   show('pearls', `${found}/${world.pearls.length}`)

@@ -47,13 +47,16 @@ and a hint. Fill a page for a bonus. Your album is kept in your browser for next
 | **Mouse or finger** | Point left or right | Point up or down | Hold |
 
 1. **Follow the pearls.** They lead round the reef.
-2. **Leap.** Sprint upward and out of the water.
-3. **Do tricks.** In the air, rise and dive become backflips and frontflips, and turn becomes barrel
-   rolls. Holding sprint spins faster.
+2. **Leap.** Sprint upward and out of the water. Beams of light lead up to the hoops: swim up one and
+   you come out on target.
+3. **Do tricks.** In the air, up is a backflip, down is a frontflip, and left or right is a barrel
+   roll. Mix them for more points. The first of each kind pays double, and holding sprint spins faster.
 4. **Let go before you land,** so you go in nose first. A belly flop scores nothing.
 5. **Build momentum.** Clean tricks and hoops fill the blue bar: faster swimming, higher leaps. The
    gold hoops need it. Hoops passed in a leap multiply the trick.
-6. **Breathe.** Come up when the green bar runs low.
+6. **Turn round.** Keep turning hard and the turn gets tighter. Or keep diving, or climbing from the
+   deep, without sprinting: you loop right round. Tilting well past a full dive or climb does it at once.
+7. **Breathe.** Come up when the green bar runs low.
 
 Other keys: **B** album, **C** make this way of holding it level, **M** sound, **F** full screen.
 
@@ -70,6 +73,11 @@ Other keys: **B** album, **C** make this way of holding it level, **M** sound, *
 ```sh
 npm ci && npm run check && npm test && npm run build
 ```
+
+**Developer mode:** press the backquote key, or add [`?dev`](https://ethanthatonekid.github.io/dolphin-reef/?dev)
+to the address. The panel shows what the dolphin is doing and changes the numbers behind the physics, tricks,
+steering and camera as you play. They are kept in your browser. *Copy my changes* gives them as JSON, to put
+in `src/tuning.ts`.
 
 `npm run dev` starts a local server. Built with [three.js](https://threejs.org/) and Vite. Tilt
 reading comes from [tilt-scope](https://github.com/EthanThatOneKid/tilt-scope). Animals live in

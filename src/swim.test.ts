@@ -98,6 +98,100 @@ function untilLanding(
 
 const up = { turn: 0, climb: 1 }
 
+/** half gives the seconds until the dolphin faces the other way, holding the same steering. */
+function half(from: Partial<Swimmer>, steering: Steering, sprint = false, floor = deep) {
+  const s = { ...newSwimmer(), ...from }
+  let last = heading(s)
+  for (let t = 0; t < 4; t += 1 / 60) {
+    swim(s, steering, sprint, 1 / 60, floor)
+    // Nothing may jump, not even when a loop ends and the angles are counted afresh.
+    const now = heading(s)
+    expect(now.x * last.x + now.y * last.y + now.z * last.z).toBeGreaterThan(0.99)
+    last = now
+    if (now.z < -0.95 && !s.loop) return { t, s }
+  }
+  return { t: Infinity, s }
+}
+
+const heading = (s: Swimmer) => ({
+  x: Math.sin(s.yaw) * Math.cos(s.pitch), y: Math.sin(s.pitch), z: Math.cos(s.yaw) * Math.cos(s.pitch),
+})
+
+describe('turning round', () => {
+  it('takes under a second and a half with a hard turn, which gets tighter', () => {
+    expect(half({}, { turn: 1, climb: 0 }).t).toBeLessThan(1.5)
+    expect(half({}, { turn: 0.6, climb: 0 }).t).toBeGreaterThan(2.5)
+  })
+
+  it('loops round at once when tilted well past a full climb or dive', () => {
+    const over = steerFromTilt(held(0, 0), 0, 40)
+    expect(over.climb).toBeGreaterThan(1.5)
+    for (const { climb } of [over, steerFromTilt(held(0, 80), 0, 40)]) {
+      const { t, s } = half({ y: -14 }, { turn: 0, climb })
+      expect(t).toBeLessThan(1.2)
+      expect(Math.sign(s.y + 14)).toBe(Math.sign(climb))
+    }
+  })
+
+  it('loops when a dive or a deep climb is kept up, once, and ends upright', () => {
+    for (const climb of [1, -1]) {
+      const { t, s } = half({ y: climb > 0 ? -29 : -7 }, { turn: 0, climb })
+      expect(t).toBeGreaterThan(1.2)
+      expect(t).toBeLessThan(2.4)
+      const yaw = s.yaw
+      for (let i = 0; i < 90; i++) swim(s, { turn: 0, climb }, false, 1 / 60, () => -60)
+      expect(s.yaw).toBeCloseTo(yaw)
+      expect(Math.abs(s.roll + s.spin)).toBeLessThan(0.1)
+    }
+  })
+
+  it('goes straight when sprinting, near the surface or short of air, and without room below', () => {
+    expect(half({ y: -29 }, up, true).t).toBe(Infinity)
+    expect(half({ y: -12 }, up).t).toBe(Infinity)
+    expect(half({ y: -25, air: 0.25 }, up).t).toBe(Infinity)
+    expect(half({ y: -7 }, { turn: 0, climb: -1 }, false, () => -11).t).toBe(Infinity)
+  })
+})
+
+describe('islands', () => {
+  // As steep as the real ones.
+  const island = (x: number, z: number) => -18 + 40 * Math.exp(-(x * x + (z - 45) ** 2) / 900)
+
+  it.each([[0, 0], [0.15, 0.3], [-0.4, 1]])('let a leap slide off smoothly, without tricks (yaw %d, momentum %d)', (yaw, momentum) => {
+    const s = { ...newSwimmer(), z: -18, y: -8, yaw, momentum }
+    let [ashore, longest, was] = [0, 0, { ...s }]
+    for (let i = 0; i < 60 * 12; i++) {
+      // Holding on for a backflip and heading for the island all the while.
+      const event = swim(s, { turn: 0, climb: 1 }, true, 1 / 60, island)
+      if (s.beached) longest = Math.max(longest, ++ashore)
+      else ashore = 0
+      if (event?.kind === 'dive' && event.trick) expect(Math.abs(event.trick.flips)).toBeLessThan(4)
+      // Never moved by more than its own speed, which is what a stutter would be.
+      const [moved, speed] = [Math.hypot(s.x - was.x, s.z - was.z), Math.max(Math.hypot(s.vx, s.vz), Math.hypot(was.vx, was.vz))]
+      expect(moved).toBeLessThan(speed / 60 + 0.03)
+      was = { ...s }
+    }
+    expect(longest / 60).toBeLessThan(2.5)
+  })
+
+  it('turn a swimmer back in the shallows without shaking it', () => {
+    for (const sprint of [false, true]) {
+      const s = { ...newSwimmer(), z: -5, y: -3 }
+      let [flips, turned] = [0, 0]
+      for (let i = 0; i < 60 * 5; i++) {
+        const before = s.vz
+        swim(s, still, sprint, 1 / 60, island)
+        const change = Math.sign(s.vz - before)
+        if (change && change !== turned && Math.abs(s.vz - before) > 0.05) flips++
+        if (change) turned = change
+        expect(island(s.x, s.z)).toBeLessThan(3)
+      }
+      expect(flips).toBeLessThan(6)
+      expect(Math.hypot(s.x, s.z - 45)).toBeGreaterThan(35)
+    }
+  })
+})
+
 describe('tricks', () => {
   it('flips more the faster the leap', () => {
     const normal = untilLanding({ sprint: false }, () => up)
