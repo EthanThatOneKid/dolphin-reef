@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Iridelphin has moved</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="canonical" href="https://iridelphin.fartlabs.org/" />
+    <script>
+      const address = new URL('https://iridelphin.fartlabs.org/')
+      address.search = location.search
+      // Saves that an even older address sent along.
+      address.hash = location.hash
+      try {
+        // Only once, so that a world deleted at the new address stays deleted. The saves stay here too.
+        const worlds = localStorage.getItem('dolphin-reef worlds')
+        if (worlds && !localStorage.getItem('dolphin-reef moved')) {
+          address.hash = 'saves=' + encodeURIComponent(JSON.stringify({ worlds }))
+          localStorage.setItem('dolphin-reef moved', 'yes')
+        }
+      } catch {
+        // Storage is blocked, so there are no saves.
+      }
+      location.replace(address)
+    </script>
+  </head>
+  <body>
+    <p>Iridelphin has moved. <a href="https://iridelphin.fartlabs.org/">Play it at iridelphin.fartlabs.org</a></p>
+  </body>
+</html>

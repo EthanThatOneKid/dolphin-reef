@@ -1,10 +1,10 @@
-// The game at https://iridelphin.etok.me: static files from `npm run build`.
+// The game at https://iridelphin.fartlabs.org: static files from `npm run build`.
 {
   "name": "iridelphin",
-  // Personal account, which holds the etok.me zone.
+  // The account that holds the fartlabs.org zone.
   "account_id": "395cea49f44bdda4c37840cd5ea6742a",
   "compatibility_date": "2026-12-24",
   "assets": { "directory": "./dist", "not_found_handling": "404-page" },
-  "routes": [{ "pattern": "iridelphin.etok.me", "custom_domain": true }],
+  "routes": [{ "pattern": "iridelphin.fartlabs.org", "custom_domain": true }],
   "workers_dev": false,
 }
