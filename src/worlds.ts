@@ -76,6 +76,17 @@ export class Worlds {
     // Another tab may be playing another world.
     this.#read()
     this.#kept.set(seed, save)
+    this.#write()
+  }
+
+  /** remove forgets a world for good. */
+  remove(seed: string) {
+    this.#read()
+    this.#kept.delete(seed)
+    this.#write()
+  }
+
+  #write() {
     try {
       this.#shelf?.setItem(KEY, JSON.stringify(Object.fromEntries(this.#kept)))
     } catch {
@@ -93,8 +104,10 @@ export class Worlds {
 
   #read() {
     try {
-      const stored: unknown = JSON.parse(this.#shelf?.getItem(KEY) ?? '{}')
+      const stored: unknown = JSON.parse(this.#shelf?.getItem(KEY) ?? 'null')
       if (!isRecord(stored)) return
+      // Start over, so that a world deleted in another tab stays deleted.
+      this.#kept.clear()
       for (const [seed, value] of Object.entries(stored)) {
         const save = read(value)
         if (save) this.#kept.set(seed, save)

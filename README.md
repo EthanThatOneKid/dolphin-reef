@@ -46,7 +46,8 @@ or word works, such as [`?seed=dolphin`](https://ethanthatonekid.github.io/dolph
 The first reef of all is [`?seed=2007`](https://ethanthatonekid.github.io/dolphin-reef/?seed=2007).
 
 Each world keeps its own album, pearls, points and the place you left off, in your browser. When you
-come back, resume one from the list or start a new one. **Worlds** in the bar takes you to the list.
+come back, resume one from the list or start a new one. **Worlds** in the bar takes you to the list,
+where ✕ deletes a world after asking.
 
 ## How to play
 

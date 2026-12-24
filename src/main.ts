@@ -35,10 +35,11 @@ const saved = worlds.load(seed)
 history.replaceState(null, '', addressOf(seed))
 layOut(seedNumber(seed))
 
-/** addressOf is this page with another world. */
-function addressOf(seed: string) {
+/** addressOf is this page with another world, or without one. */
+function addressOf(seed?: string) {
   const address = new URL(location.href)
-  address.searchParams.set('seed', seed)
+  if (seed === undefined) address.searchParams.delete('seed')
+  else address.searchParams.set('seed', seed)
   return address
 }
 
@@ -259,14 +260,48 @@ function describe({ found, pearls, points }: Save) {
 
 if (saved) find('dive').textContent = `Resume world ${seed}`
 find('worlds').hidden = worlds.list.length === 0
-for (const [name, save] of worlds.list) {
-  const [row, title, sum] = ['button', 'b', 'span'].map((tag) => document.createElement(tag))
+find('worlds').querySelector('.list')!.append(...worlds.list.map(([name, save]) => newRow(name, save)))
+
+function newButton(text: string, action: () => void) {
+  const button = document.createElement('button')
+  button.type = 'button'
+  button.textContent = text
+  button.addEventListener('click', action)
+  return button
+}
+
+/** newRow is a world in the list, with a button to delete it that asks first. */
+function newRow(name: string, save: Save) {
+  const [row, title, sum, question] = ['div', 'b', 'span', 'p'].map((tag) => document.createElement(tag))
   title.textContent = `World ${name}`
   sum.textContent = describe(save)
-  row.append(title, sum)
-  if (name === seed) row.ariaCurrent = 'true'
-  row.addEventListener('click', () => name === seed ? find('dive').click() : location.assign(addressOf(name)))
-  find('worlds').querySelector('.list')!.append(row)
+  const go = newButton('', () => name === seed ? find('dive').click() : location.assign(addressOf(name)))
+  go.append(title, sum)
+  if (name === seed) go.ariaCurrent = 'true'
+
+  const remove = newButton('✕', () => {
+    row.replaceChildren(question, yes, no)
+    // The safe choice, for whoever presses Enter without reading.
+    no.focus()
+  })
+  remove.className = 'small'
+  remove.title = remove.ariaLabel = `Delete world ${name}`
+  question.textContent = `Delete world ${name} and its progress for good?`
+  const yes = newButton('Delete', () => {
+    worlds.remove(name)
+    // The world on show is gone too, so go to the last one played, or a new one.
+    if (name === seed) location.replace(addressOf())
+    row.remove()
+    find('worlds').hidden = worlds.list.length === 0
+  })
+  yes.className = 'small danger'
+  const no = newButton('Keep', () => {
+    row.replaceChildren(go, remove)
+    remove.focus()
+  })
+  no.className = 'small'
+  row.append(go, remove)
+  return row
 }
 find('fresh').addEventListener('click', () => location.assign(addressOf(worlds.unused())))
 
