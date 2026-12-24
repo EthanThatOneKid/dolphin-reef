@@ -2,16 +2,23 @@
   <a href="https://ethanthatonekid.github.io/dolphin-reef/"><img src="docs/cover.jpg" alt="Dolphin Reef: dolphins leaping through a green hoop above a bright blue sea" /></a>
 </p>
 
-<h3 align="center">You are a dolphin. The whole reef is yours.</h3>
+<h3 align="center">A Frutiger Aero ocean, and you are the dolphin.</h3>
 
 <p align="center">
   <b><a href="https://ethanthatonekid.github.io/dolphin-reef/">▶ Play it now, in your browser</a></b><br />
   Free. Nothing to install. Phones, tablets and computers.
 </p>
 
-Turn your phone like a steering wheel and swim through a glossy, sunlit sea straight out of 2006.
-Chase flying fish, burst through the surface, land a triple backflip through a hoop, then go back
-down to find out who lives in that hole in the sand.
+Remember when the future was glossy? Glass bubbles, gel buttons, bright water, green hills with wind
+turbines, and tropical fish on every desktop. That look is called **Frutiger Aero**, and Dolphin Reef is
+a whole living sea of it.
+
+- **Steer by tilting.** Turn your phone like a steering wheel. Keyboard, mouse and touch work too.
+- **Two games in one.** Burst through the surface and land a triple backflip through a hoop, then go back
+  down to find out who lives in that hole in the sand.
+- **A world in a link.** Every seed grows its own sea. Send the link, and a friend swims in the same one.
+- **Made of code.** The game has no image, model or sound files. Every fish, wave and chime is drawn or
+  played by the program.
 
 ![Swimming over the reef with ammonites, a manta ray and a ball of sardines](docs/play.jpg)
 
@@ -76,8 +83,7 @@ Other keys: **B** album, **C** make this way of holding it level, **M** sound, *
 - **Needs:** a browser with WebGL 2. Tilt needs a device with a motion sensor, and HTTPS or `localhost`.
 - **Style:** Frutiger Aero, about 2004 to 2013: gel orbs, Vista glass, bright water, lawns, wind
   turbines, aurora and lens flare.
-- **Contains:** no image, model or sound files. Every fish, wave and chime is made in code. The
-  pictures here are from the game.
+- **Pictures:** the ones on this page are from the game.
 
 ## Build it yourself
 
