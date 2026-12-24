@@ -4,6 +4,7 @@ import {
 } from 'three'
 import { Album } from '@/album/album'
 import { Book } from '@/album/book'
+import { Ambient } from '@/ambient'
 import type { DevPanel } from '@/dev'
 import { CREATURES, WORTH } from '@/album/creatures'
 import { Portraits } from '@/album/portraits'
@@ -13,14 +14,15 @@ import { Flare } from '@/flare'
 import { floorAt, seeded } from '@/ground'
 import { Hoops } from '@/hoops'
 import { layOut } from '@/layout'
-import type { Around } from '@/life/kit'
+import { census, type Around } from '@/life/kit'
 import { newLife } from '@/life/all'
 import { screenAngle, Sensors } from '@/sensors'
 import { Solids } from '@/solids'
+import { Sonar } from '@/sonar'
 import { Sound } from '@/sound'
 import { boost, leanOnScreen, newSwimmer, steerFromTilt, swim, type Steering, type SwimEvent } from '@/swim'
 import { tuning } from '@/tuning'
-import { Bubbles, installWater, newBackdrop, newSurface, sea, Shafts, SUN } from '@/water'
+import { Bubbles, installWater, newBackdrop, newSurface, ring, sea, Shafts, SUN } from '@/water'
 import { World } from '@/world'
 import { seedNumber, tidySeed, Worlds, type Save } from '@/worlds'
 
@@ -85,6 +87,8 @@ const best = new Map(Object.entries(saved?.tricks ?? {}))
 const book = new Book(album, new Portraits(renderer, scene.environment), best)
 const sensors = new Sensors()
 const sound = new Sound()
+const sonar = new Sonar(album, find('marks'))
+const ambient = new Ambient(album, solids)
 const swimmer = { ...newSwimmer(), ...saved?.at }
 
 /** shelf is where the worlds are saved. Just asking for it can fail when storage is blocked. */
@@ -100,6 +104,7 @@ function shelf() {
 
 const keys = new Set<string>()
 /** "travel" is how far the mouse has moved. The click that starts the game shouldn't also steer. */
+let pressed: { x: number; y: number; at: number } | undefined
 const pointer = { x: 0, y: 0, down: false, travel: 0 }
 /** Which of tilt and pointer steers: whichever moved last. */
 let steeredBy: 'tilt' | 'pointer' | undefined
@@ -141,7 +146,9 @@ canvas.addEventListener('pointermove', (event) => {
   movePointer(event)
 })
 canvas.addEventListener('pointerdown', (event) => {
+  if (watching) return stopWatching()
   pointer.down = true
+  pressed = { x: event.clientX, y: event.clientY, at: event.timeStamp }
   canvas.setPointerCapture(event.pointerId)
   if (steeredBy !== 'tilt') {
     steeredBy = 'pointer'
@@ -151,19 +158,29 @@ canvas.addEventListener('pointerdown', (event) => {
 for (const type of ['pointerup', 'pointercancel'] as const) {
   canvas.addEventListener(type, (event) => {
     pointer.down = false
+    // Holding is for sprinting, and a quick tap is for sonar.
+    const tapped = type === 'pointerup' && pressed && event.timeStamp - pressed.at < 200
+      && Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) < 12
+    pressed = undefined
+    if (tapped && started) ping()
     // A lifted finger points nowhere, so go straight.
     if (event.pointerType !== 'mouse') pointer.x = pointer.y = 0
   })
 }
 canvas.addEventListener('contextmenu', (event) => event.preventDefault())
 
-const actions: Record<string, () => void> = { KeyB: openBook, KeyC: recenter, KeyM: toggleSound, KeyF: toggleFullScreen, Backquote: toggleDev }
+const actions: Record<string, () => void> = { KeyB: openBook, KeyC: recenter, KeyM: toggleSound, KeyF: toggleFullScreen, Backquote: toggleDev, KeyE: ping, KeyV: watch }
 addEventListener('keydown', (event) => {
   // Typing in the developer panel.
   if (event.target instanceof HTMLInputElement) return
   if (event.ctrlKey || event.metaKey || event.altKey) return
   if (book.open) {
     if (event.code === 'KeyB') book.close()
+    return
+  }
+  if (watching) {
+    event.preventDefault()
+    if (!event.repeat) stopWatching()
     return
   }
   if (!event.repeat && started) actions[event.code]?.()
@@ -206,6 +223,86 @@ function openBook() {
   book.show()
 }
 
+// --- Sonar and watching ------------------------------------------------------
+
+function ping() {
+  if (watching || cut) return
+  if (at.y > -0.5) return say('Sonar only works under water', 2)
+  if (sonar.ping(at)) sound.sonar()
+}
+sonar.onEcho = () => sound.echo()
+sonar.onSilence = () => {
+  if (album.found.size < CREATURES.size) say('Nothing new near here. Try somewhere else.', 3)
+}
+
+/** Whether the camera is filming the reef by itself, while the dolphin rests. */
+let watching = false
+/** What happens once the screen has gone blue. */
+let cut: { at: number; action: () => void } | undefined
+let awake: Promise<WakeLockSentinel | undefined> | undefined
+
+function cutTo(action: () => void) {
+  find('veil').classList.add('on')
+  cut = { at: performance.now() + 500, action }
+}
+
+function watch() {
+  if (watching || cut) return
+  if (swimmer.airborne || swimmer.beached || swimmer.loop) return say('Settle down in the water first', 2)
+  sonar.stop()
+  cutTo(() => {
+    watching = true
+    find('hud').hidden = true
+    // Nobody touches the screen for a while, and a phone would turn it off.
+    awake = navigator.wakeLock?.request('screen').catch(() => undefined)
+    say('Tap, or press any key, to swim on', 5)
+    nextShot()
+  })
+}
+
+function nextShot() {
+  const creature = ambient.next(camera)
+  if (!creature) return swimOn()
+  const known = album.found.has(creature.id)
+  const [name, text] = find('caption').children
+  name.textContent = known ? creature.name : '???'
+  text.textContent = known ? creature.fact : creature.hint
+  find('caption').hidden = false
+}
+
+function stopWatching() {
+  if (cut?.action === swimOn) return
+  cutTo(swimOn)
+}
+
+function swimOn() {
+  watching = false
+  void awake?.then((lock) => lock?.release())
+  find('caption').hidden = true
+  find('hud').hidden = false
+  pointer.x = pointer.y = 0
+  // The device may be held differently by now.
+  levelLean = undefined
+  chase.yaw = swimmer.yaw
+  chase.pitch = 0
+  eye.set(at.x - Math.sin(swimmer.yaw) * view.distance, at.y + view.height, at.z - Math.cos(swimmer.yaw) * view.distance)
+  camera.fov = camera.aspect < 1 ? view.viewTall : view.view
+  film(0.001)
+}
+
+/** rest keeps the dolphin where it is. */
+function rest(dt: number) {
+  const slow = Math.exp(-3 * dt)
+  swimmer.vx = swimmer.vy = swimmer.vz = 0
+  swimmer.pitch *= slow
+  swimmer.roll *= slow
+  steering.turn = steering.climb = 0
+  effort *= slow
+  player.mesh.position.copy(at).y += Math.sin(sea.time.value * 0.8) * 0.2
+  player.pose(swimmer.yaw, swimmer.pitch, swimmer.roll, 0.1, 0, dt)
+  followers(dt)
+}
+
 /** switchWorld goes back to the list of worlds. */
 function switchWorld() {
   keep()
@@ -229,7 +326,7 @@ async function toggleFullScreen() {
 }
 
 for (const [id, action] of [
-  ['book', openBook], ['switch', switchWorld], ['center', recenter], ['sound', toggleSound], ['full', toggleFullScreen],
+  ['sonar', ping], ['watch', watch], ['book', openBook], ['switch', switchWorld], ['center', recenter], ['sound', toggleSound], ['full', toggleFullScreen],
 ] as const) {
   find(id).addEventListener('click', () => {
     void action()
@@ -412,6 +509,7 @@ const eye = new Vector3(at.x - Math.sin(swimmer.yaw) * 8, at.y + 1.8, at.z - Mat
 const look = new Vector3()
 const ahead = new Vector3()
 const wanted = new Vector3()
+const hidden = new Vector3()
 /** Which way the camera looks. It swings after the dolphin, so that looping round never flips the picture. */
 const chase = { yaw: swimmer.yaw, pitch: 0 }
 const wrap = (radians: number) => Math.atan2(Math.sin(radians), Math.cos(radians))
@@ -601,20 +699,37 @@ renderer.setAnimationLoop((now) => {
   keepSmooth(elapsed)
   const dt = Math.min(Math.max(elapsed, 0), 0.05) * tuning.game.speed
   sea.time.value += dt
-  play(dt)
-  film(dt)
+  if (watching) {
+    rest(dt)
+    if (ambient.update(dt, camera) && !cut) cutTo(nextShot)
+  } else {
+    play(dt)
+    film(dt)
+  }
   const under = camera.position.y < 0
   sea.under.value = under ? 1 : 0
   fog.near = sea.time.value
-  fog.far = sea.under.value
+  fog.far = sea.under.value && 1 + ring.reach
   world.update(camera.position, dt)
   hoops.update(dt, camera)
-  fish.update(at, camera, floorAt, solids, dt)
+  // Nobody should shy away from a dolphin that is only watching, so they are told it is deep in the sand.
+  if (watching) around.dolphin = hidden.set(camera.position.x, floorAt(camera.position.x, camera.position.z) - 20, camera.position.z)
+  else around.dolphin = at
+  if (cut) census.on = true
+  fish.update(around.dolphin, camera, floorAt, solids, dt, watching)
   around.velocity.set(swimmer.vx, swimmer.vy, swimmer.vz)
   around.time = sea.time.value
   around.dt = dt
   for (const species of life) species.update(around)
-  if (started) album.look(at, camera)
+  if (started && !watching) album.look(at, camera)
+  sonar.update(dt, at, camera)
+  if (cut && now > cut.at) {
+    const { action } = cut
+    cut = undefined
+    census.on = false
+    action()
+    find('veil').classList.remove('on')
+  }
   bubbles.update(camera, dt)
   flare.update(camera, under)
   sound.update(under)
@@ -639,4 +754,4 @@ renderer.setAnimationLoop((now) => {
   if (levelLean !== undefined) canvas.dataset.level = levelLean.toFixed(1)
 })
 
-if (import.meta.env.DEV) Object.assign(window, { reef: { swimmer, pearls: world.pearls, hoops: world.hoops, info: renderer.info, renderer, scene, camera, life, album, book } })
+if (import.meta.env.DEV) Object.assign(window, { reef: { swimmer, pearls: world.pearls, hoops: world.hoops, info: renderer.info, renderer, scene, camera, life, album, book, sonar, ambient } })

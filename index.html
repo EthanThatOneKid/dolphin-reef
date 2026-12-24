@@ -39,6 +39,9 @@
       <div class="pages"><div class="creatures"></div><div class="tricks"></div></div>
     </dialog>
 
+    <div id="marks" aria-hidden="true"></div>
+    <div id="veil" aria-hidden="true"></div>
+    <p id="caption" class="glass" hidden><b></b> <span></span></p>
     <p id="notice" class="glass" role="status" hidden></p>
 
     <aside id="hud" class="glass" hidden>
@@ -52,6 +55,10 @@
       </div>
       <div class="count"><i class="orb pearl"></i><b id="pearls">0</b><span>pearls</span></div>
       <div class="count"><i class="orb leap"></i><b id="points">0</b><span>points</span></div>
+      <div class="calls">
+        <button id="watch" title="Rest, and watch the reef (V)">Watch</button>
+        <button id="sonar" title="Find creatures near you (E, or a quick tap)">Sonar</button>
+      </div>
       <div class="tools">
         <button id="book" title="The creatures you have met and the tricks you have landed (B)">Album <b id="met">0</b></button>
         <button id="switch" title="Save, and pick another world">Worlds</button>

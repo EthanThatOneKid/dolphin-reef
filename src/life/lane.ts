@@ -1,6 +1,6 @@
 import { Frustum, Matrix4, Sphere, Vector3, type PerspectiveCamera } from 'three'
 import { floorAt } from '@/ground'
-import type { Around } from '@/life/kit'
+import { census, type Around } from '@/life/kit'
 
 /** ease is how much of the way to go in dt seconds. */
 export const ease = (rate: number, dt: number) => 1 - Math.exp(-rate * dt)
@@ -40,6 +40,7 @@ export class Sight {
   }
 
   sees(at: Vector3, radius: number) {
+    if (census.on) return true
     this.#ball.center.copy(at)
     this.#ball.radius = radius
     return this.#frustum.intersectsSphere(this.#ball)
