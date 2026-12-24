@@ -88,7 +88,7 @@ export class Crabs implements Life {
         way: 1, speed: 0, mode: 'feed', until: random() * 4, walk: 0, claws: 0, feeding: 1,
       })
     }
-    this.#herd = new Herd(scene, crab(), living(WALK), this.crabs.length, 42)
+    this.#herd = new Herd(scene, crab(), living(WALK), this.crabs.length, 42).as('red-crab')
   }
 
   #decide(crab: Crab, away: number, dash: number, dolphin: Vector3) {

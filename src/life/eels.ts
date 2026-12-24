@@ -86,7 +86,7 @@ export class Eels implements Life {
       this.colonies.push({ middle, eels })
     }
     const most = Math.max(...this.colonies.map(({ eels }) => eels.length)) * 3
-    this.#herd = new Herd(scene, eel(), living(SWAY), most, 42)
+    this.#herd = new Herd(scene, eel(), living(SWAY), most, 42).as('garden-eel')
   }
 
   update({ camera, dolphin, velocity, time, dt }: Around) {

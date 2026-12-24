@@ -60,7 +60,7 @@ export class Octopuses implements Life {
         crawling: 0, jetting: 0, droop: 0.2, tint: ROCKY.clone(), ink: new Vector3(), age: 99,
       }
     })
-    this.#herd = new Herd(scene, octopusShape(random), living(OCTOPUS_MOTION, { roughness: 0.34 }), DENS.length, 70)
+    this.#herd = new Herd(scene, octopusShape(random), living(OCTOPUS_MOTION, { roughness: 0.34 }), DENS.length, 70).as('octopus')
     this.#ink = new Herd(
       scene, inkShape(random),
       living(INK_MOTION, { roughness: 1, transparent: true, opacity: 0.72, depthWrite: false }), DENS.length, 70,

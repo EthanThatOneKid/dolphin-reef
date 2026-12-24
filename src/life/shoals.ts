@@ -56,9 +56,9 @@ export class Shoals implements Life {
     const herd = (shape: BufferGeometry, motion: string, metalness: number, most: number, range: number) =>
       new Herd(scene, shape, living(motion, { roughness: 0.22, metalness }), most, range)
     this.#herds = {
-      sardine: herd(newSardine(), swimming(0.35, 3.2, 0.13, 1.5), 0.25, 340, 75),
-      barracuda: herd(newBarracuda(), swimming(0.1, 1.7, 0.1, 0.7), 0.2, 25, 80),
-      yellowtail: herd(newYellowtail(), swimming(-0.05, 2.4, 0.42, 0.6), 0.1, 38, 80),
+      sardine: herd(newSardine(), swimming(0.35, 3.2, 0.13, 1.5), 0.25, 340, 75).as('sardine'),
+      barracuda: herd(newBarracuda(), swimming(0.1, 1.7, 0.1, 0.7), 0.2, 25, 80).as('barracuda'),
+      yellowtail: herd(newYellowtail(), swimming(-0.05, 2.4, 0.42, 0.6), 0.1, 38, 80).as('yellowtail'),
     }
     this.squids = new Squids(scene, random, [[17, -7, -12, 7], [-52, -9, 64, 6]])
   }

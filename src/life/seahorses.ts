@@ -184,7 +184,7 @@ export class Seahorses implements Life {
         { middle, stems, horses, danceAt: between(random, 4, 16), danced: -1, spin: random() < 0.5 ? 1 : -1 },
       )
     }
-    this.#horses = new Herd(scene, seahorse(), living(SWIM), this.pairs.length * 2, 42)
+    this.#horses = new Herd(scene, seahorse(), living(SWIM), this.pairs.length * 2, 42).as('seahorse')
     this.#stems = new Herd(scene, stalk(), living(SWAY, { roughness: 0.4 }), this.pairs.length * 9, 50)
   }
 

@@ -125,7 +125,7 @@ export class FlyingFish implements Life {
       }
     })
     const total = this.schools.reduce((sum, { members }) => sum + members.length, 0)
-    this.#herd = new Herd(scene, newFlyer(), living(MOTION, { roughness: 0.2 }), total, 120)
+    this.#herd = new Herd(scene, newFlyer(), living(MOTION, { roughness: 0.2 }), total, 120).as('flying-fish')
   }
 
   update(around: Around) {

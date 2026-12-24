@@ -57,7 +57,7 @@ const TURN = new Quaternion()
 
 /**
  * Herd draws many copies of one animal in a single call. Each frame: begin, draw every one, end.
- * Those out of range or behind the camera are left out, so they cost nothing.
+ * Those out of range or out of view are left out, so they cost nothing.
  */
 export class Herd {
   mesh: InstancedMesh
@@ -67,6 +67,8 @@ export class Herd {
   #view = new Vector3()
   #count = 0
   #most: number
+  /** How far off the middle of the view still counts as in it. */
+  #widest = 0
 
   /** "range" is how far away it can still be seen: about 100 under water. */
   constructor(scene: Scene, geometry: BufferGeometry, material: MeshStandardMaterial, most: number, range = 100) {
@@ -81,8 +83,17 @@ export class Herd {
     scene.add(this.mesh)
   }
 
+  /** as names the creature, so that the album can recognise it. */
+  as(name: string): this {
+    this.mesh.name = name
+    return this
+  }
+
   begin(camera: PerspectiveCamera) {
     this.#count = 0
+    // From the middle of the view to its corner.
+    const up = Math.tan(camera.fov * Math.PI / 360)
+    this.#widest = up * Math.hypot(1, camera.aspect)
     this.#eye.setFromMatrixPosition(camera.matrixWorld)
     this.#view.setFromMatrixColumn(camera.matrixWorld, 2).negate()
   }
@@ -91,7 +102,10 @@ export class Herd {
   draw(at: Vector3, turn: Quaternion, scale: number, mood: Mood, color?: Color): boolean {
     AT.subVectors(at, this.#eye)
     // Anything up to 12 behind the camera stays, since big animals reach into view from there.
-    if (this.#count >= this.#most || AT.lengthSq() > this.#range ** 2 || AT.dot(this.#view) < -12) return false
+    const [square, ahead] = [AT.lengthSq(), AT.dot(this.#view)]
+    if (this.#count >= this.#most || square > this.#range ** 2 || ahead < -12) return false
+    // The same allowance to the sides, for anything not close by.
+    if (square > 400 && Math.sqrt(square - ahead * ahead) > Math.max(0, ahead) * this.#widest + 12) return false
     matrix.compose(at, turn, ONE.setScalar(scale))
     this.mesh.setMatrixAt(this.#count, matrix)
     this.#mood.setXYZW(this.#count, mood[0], mood[1] ?? 0, mood[2] ?? 0, mood[3] ?? 0)

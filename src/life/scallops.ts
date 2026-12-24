@@ -99,7 +99,7 @@ export class Scallops implements Life {
         })
       }
     }
-    this.#herd = new Herd(scene, scallop(), living(GAPE), this.scallops.length, 48)
+    this.#herd = new Herd(scene, scallop(), living(GAPE), this.scallops.length, 48).as('scallop')
   }
 
   /** #start picks a course away from the dolphin, bending toward home for one that has strayed. */

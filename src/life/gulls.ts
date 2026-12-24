@@ -69,7 +69,7 @@ export class Gulls implements Life {
   #cryAt = 4
 
   constructor(scene: Scene, random: () => number) {
-    this.#herd = new Herd(scene, gullShape(), living(MOTION, { roughness: 0.55 }), 32, 260)
+    this.#herd = new Herd(scene, gullShape(), living(MOTION, { roughness: 0.55 }), 32, 260).as('gull')
     const beaches = ISLANDS.slice(0, 2).map(([x, z, , width]) => {
       // The side of the island that faces the reef, just above the waterline.
       const [far, shore] = [Math.hypot(x, z), new Vector3()]

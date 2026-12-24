@@ -113,7 +113,7 @@ export class Clams implements Life {
         })
       }
     }
-    this.#herd = new Herd(scene, clam(), living(SHUT, { roughness: 0.2 }), this.clams.length, 65)
+    this.#herd = new Herd(scene, clam(), living(SHUT, { roughness: 0.2 }), this.clams.length, 65).as('giant-clam')
   }
 
   update({ camera, dolphin, velocity, dt, puff }: Around) {

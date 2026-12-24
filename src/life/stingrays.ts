@@ -62,7 +62,7 @@ export class Stingrays implements Life {
         mode: 'rest', left: 20 + random() * 60, want: 0, phase: random() * 6, ripple: 0, hug: 1, shove: new Vector3(),
       }
     })
-    this.#herd = new Herd(scene, stingShape(random), living(STING_MOTION, { roughness: 0.42 }), this.#rays.length, 55)
+    this.#herd = new Herd(scene, stingShape(random), living(STING_MOTION, { roughness: 0.42 }), this.#rays.length, 55).as('stingray')
   }
 
   #slope({ x, z }: Vector3, out: Vector3) {

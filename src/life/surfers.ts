@@ -62,7 +62,7 @@ export class Break {
   }
 }
 
-const [ACROSS, DEEP] = [44, 20]
+const [ACROSS, DEEP] = [36, 16]
 
 /** Swell draws the wave of one break. */
 class Swell {
@@ -87,7 +87,8 @@ class Swell {
 
   update({ camera, time }: Around) {
     const spot = this.#spot
-    this.mesh.visible = spot.crest > 0 && camera.position.distanceTo(spot.origin) < 230
+    // From under water a wave only shows close by.
+    this.mesh.visible = spot.crest > 0 && camera.position.distanceTo(spot.origin) < (camera.position.y > 0 ? 200 : 70)
     if (!this.mesh.visible) return
     for (let row = 0, i = 0; row <= DEEP; row++) {
       // From 9 behind the crest to 5 ahead, closest together at the crest.
@@ -191,7 +192,7 @@ function surferHerd(scene: Scene, most: number) {
   geometry.setAttribute('aLying', person(PADDLE).getAttribute('position'))
   geometry.setAttribute('aSitting', person(SIT).getAttribute('position'))
   const material = living(MOTION, { roughness: 0.35 }, 'attribute vec3 aLying, aSitting;')
-  return new Herd(scene, geometry, material, most, 230)
+  return new Herd(scene, geometry, material, most, 230).as('surfer')
 }
 
 type Surfer = {

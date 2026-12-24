@@ -114,7 +114,7 @@ export class Squids {
       }
     })
     const total = homes.reduce((sum, [, , , count]) => sum + count, 0)
-    this.#herd = new Herd(scene, newSquid(), living(MOTION, { roughness: 0.18 }), total, 90)
+    this.#herd = new Herd(scene, newSquid(), living(MOTION, { roughness: 0.18 }), total, 90).as('squid')
   }
 
   update(around: Around, sight: Sight) {

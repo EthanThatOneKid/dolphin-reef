@@ -184,8 +184,8 @@ export class Lurkers implements Life {
         effort: 0, pitch: -1.3, mode: 'hang', posts, post: 0, cover, side: random() < 0.5 ? 1 : -1,
       })
     }
-    this.#trumpets = new Herd(scene, trumpetfish(), living(RIPPLE), this.trumpets.length, 65)
-    this.#puffers = new Herd(scene, pufferfish(), living(SWELL), this.puffers.length, 65)
+    this.#trumpets = new Herd(scene, trumpetfish(), living(RIPPLE), this.trumpets.length, 65).as('trumpetfish')
+    this.#puffers = new Herd(scene, pufferfish(), living(SWELL), this.puffers.length, 65).as('pufferfish')
   }
 
   #decide(fish: Trumpet, away: number, dt: number) {

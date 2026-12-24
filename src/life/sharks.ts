@@ -63,8 +63,8 @@ export class Sharks implements Life {
         fright: 0, next: 3 + random() * 6, pace: 3.4 + random(),
       }
     }))
-    this.#tigerHerd = new Herd(scene, tigerShape(), living(SHARK_MOTION, { roughness: 0.34 }), this.#tigers.length)
-    this.#blacktipHerd = new Herd(scene, blacktipShape(), living(SHARK_MOTION), this.#blacktips.length, 80)
+    this.#tigerHerd = new Herd(scene, tigerShape(), living(SHARK_MOTION, { roughness: 0.34 }), this.#tigers.length).as('tiger-shark')
+    this.#blacktipHerd = new Herd(scene, blacktipShape(), living(SHARK_MOTION), this.#blacktips.length, 80).as('blacktip-shark')
   }
 
   /** wander picks a place in the shallows round a home, which keeps its reach in y. */

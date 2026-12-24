@@ -80,6 +80,56 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 }
 #sound[aria-pressed='false'] { text-decoration: line-through; opacity: .7; }
 
+.tools b { font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* Rarities, like the colours of gel buttons. */
+.common { --gem: #35a80d; --glow: #d6f8bd; }
+.uncommon { --gem: #0a8fe0; --glow: #c4ecff; }
+.rare { --gem: #9a3be8; --glow: #ecd2ff; }
+.legendary { --gem: #e07b00; --glow: #ffeaa6; }
+
+#find {
+  top: max(14px, env(safe-area-inset-top)); left: 14px; display: flex; align-items: center; gap: 10px; padding: 6px 16px 6px 6px;
+}
+#find div { display: grid; line-height: 1.25; }
+#find small { color: var(--gem); font-weight: 600; }
+#find b { font-size: 16px; font-weight: 600; }
+.frame {
+  display: block; aspect-ratio: 1; border-radius: 10px; border: 2px solid var(--gem); overflow: hidden;
+  background: radial-gradient(at 50% 100%, var(--glow), transparent 75%), linear-gradient(#fff, #d9f3fd 49%, #b4e3f6 50%, #e4faff);
+}
+.frame canvas { display: block; width: 100%; height: 100%; }
+#find .frame { width: 58px; }
+
+#album {
+  margin: auto; inset: 0; width: min(760px, calc(100vw - 20px)); height: min(640px, calc(100dvh - 20px)); padding: 0;
+  color: inherit; overflow: hidden;
+}
+#album[open] { display: flex; flex-direction: column; }
+#album::backdrop { background: rgb(0 60 110 / .25); }
+#album header { display: flex; align-items: baseline; gap: 12px; padding: 8px 10px 2px 16px; }
+#album h2 { margin: 0; font-size: 22px; font-weight: 600; color: #04558f; }
+.close {
+  margin-left: auto; width: 34px; height: 24px; border-radius: 6px; border: 1px solid #7a1d10; color: #fff; font-size: 17px; line-height: 1;
+  background: linear-gradient(#f2a392, #d4543a 49%, #b52a10 50%, #ee8a5c); cursor: pointer;
+}
+.story { margin: 0; padding: 2px 16px 8px; min-height: 50px; display: flex; flex-wrap: wrap; align-content: start; gap: 0 8px; }
+.story b { font-weight: 600; }
+.story em { font-style: normal; font-weight: 600; color: var(--gem); }
+.story span { flex-basis: 100%; }
+.pages { overflow-y: auto; padding: 0 16px 14px; background: rgb(255 255 255 / .5); border-top: 1px solid rgb(255 255 255 / .9); }
+#album h3 { margin: 10px 0 5px; font-size: 14px; font-weight: 600; }
+#album h3 span { font-weight: 400; }
+#album h3 .full { color: #2b7d05; font-weight: 600; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); gap: 8px; align-items: start; }
+.card { padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
+.card b { display: block; margin-top: 2px; font-size: 11.5px; line-height: 1.2; font-weight: 600; }
+.card:hover .frame { filter: brightness(1.06); }
+.card[aria-pressed='true'] .frame { box-shadow: 0 0 0 3px #fff, 0 0 0 5px var(--gem); }
+/* The picture is there, but only its outline shows. */
+.mystery canvas { filter: brightness(0) opacity(.62); }
+.mystery b { opacity: .6; }
+
 @media (max-width: 620px) {
   #hud { gap: 10px 14px; flex-wrap: wrap; justify-content: center; border-radius: 18px; padding: 7px 12px; width: calc(100vw - 20px); }
   .tube { width: 72px; }

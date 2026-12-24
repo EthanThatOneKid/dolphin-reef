@@ -44,7 +44,7 @@ const GAPING = `
 
 type Fright = 'hide' | 'claws' | 'flip' | 'swim' | 'freeze' | 'none'
 type Species = {
-  shape: () => BufferGeometry; motion: string
+  id: string; shape: () => BufferGeometry; motion: string
   size: number; speed: number; stride: number; roam: number
   /** The longest it stays put between walks. */
   rest: number
@@ -55,21 +55,21 @@ type Species = {
 
 const SPECIES: readonly Species[] = [
   // Hermit crabs gather where shells are, and vanish into theirs at a shadow.
-  { shape: hermitCrab, motion: walking(FORWARD, INTO_SHELL), size: 1.05, speed: 0.55, stride: 11, roam: 5, rest: 5, fright: 'hide', wary: 5, homes: [[5, -18, 3], [12, 31, 3], [-50, 10, 3]] },
+  { id: 'hermit-crab', shape: hermitCrab, motion: walking(FORWARD, INTO_SHELL), size: 1.05, speed: 0.55, stride: 11, roam: 5, rest: 5, fright: 'hide', wary: 5, homes: [[5, -18, 3], [12, 31, 3], [-50, 10, 3]] },
   // Blue crabs row themselves off the bottom and away, sideways, on paddle-shaped back legs.
-  { shape: swimmingCrab, motion: walking(SIDEWAYS, ''), size: 1.1, speed: 1.5, stride: 9, roam: 8, rest: 6, fright: 'swim', wary: 6, homes: [[-7, -2, 2], [30, -18, 2], [-82, 58, 3]] },
+  { id: 'blue-crab', shape: swimmingCrab, motion: walking(SIDEWAYS, ''), size: 1.1, speed: 1.5, stride: 9, roam: 8, rest: 6, fright: 'swim', wary: 6, homes: [[-7, -2, 2], [30, -18, 2], [-82, 58, 3]] },
   // Spider crabs trust their disguise: they stop dead and pass for a rock.
-  { shape: spiderCrab, motion: walking(SIDEWAYS, ''), size: 1.25, speed: 0.5, stride: 4, roam: 9, rest: 4, fright: 'freeze', wary: 8, homes: [[19, 7, 1], [-34, 30, 1], [70, -50, 1]] },
+  { id: 'spider-crab', shape: spiderCrab, motion: walking(SIDEWAYS, ''), size: 1.25, speed: 0.5, stride: 4, roam: 9, rest: 4, fright: 'freeze', wary: 8, homes: [[19, 7, 1], [-34, 30, 1], [70, -50, 1]] },
   // Horseshoe crabs plough along the sand in company, and mind nobody.
-  { shape: horseshoeCrab, motion: walking(FORWARD, ''), size: 1.1, speed: 0.45, stride: 5, roam: 7, rest: 3, fright: 'none', wary: 0, homes: [[8, 12, 3], [92, 40, 4]] },
+  { id: 'horseshoe-crab', shape: horseshoeCrab, motion: walking(FORWARD, ''), size: 1.1, speed: 0.45, stride: 5, roam: 7, rest: 3, fright: 'none', wary: 0, homes: [[8, 12, 3], [92, 40, 4]] },
   // Lobsters live alone, feel ahead with their whips, and flee backward with claps of the tail.
-  { shape: lobster, motion: walking(FORWARD, TAIL_FLIP), size: 1.15, speed: 0.6, stride: 9, roam: 5, rest: 9, fright: 'flip', wary: 5.5, homes: [[-8, 21, 1], [28, -34, 1], [-44, 36, 1], [64, 10, 1]] },
+  { id: 'lobster', shape: lobster, motion: walking(FORWARD, TAIL_FLIP), size: 1.15, speed: 0.6, stride: 9, roam: 5, rest: 9, fright: 'flip', wary: 5.5, homes: [[-8, 21, 1], [28, -34, 1], [-44, 36, 1], [64, 10, 1]] },
   // Cleaner shrimp keep a station together and wave their whiskers to call in customers, so they stay for a dolphin.
-  { shape: shrimp, motion: walking(FORWARD, TAIL_FLIP), size: 0.95, speed: 0.5, stride: 14, roam: 1.8, rest: 8, fright: 'claws', wary: 9, homes: [[10, -8, 4], [-12, 38, 4]] },
+  { id: 'shrimp', shape: shrimp, motion: walking(FORWARD, TAIL_FLIP), size: 0.95, speed: 0.5, stride: 14, roam: 1.8, rest: 8, fright: 'claws', wary: 9, homes: [[10, -8, 4], [-12, 38, 4]] },
   // Conches lurch: the foot plants its hook and heaves the shell forward.
-  { shape: conch, motion: walking(FORWARD, INTO_SHELL), size: 1.2, speed: 0.4, stride: 2.2, roam: 5, rest: 6, fright: 'hide', wary: 4, homes: [[-4, 6, 2], [40, -6, 2], [-20, -52, 2]] },
+  { id: 'conch', shape: conch, motion: walking(FORWARD, INTO_SHELL), size: 1.2, speed: 0.4, stride: 2.2, roam: 5, rest: 6, fright: 'hide', wary: 4, homes: [[-4, 6, 2], [40, -6, 2], [-20, -52, 2]] },
   // Cowries glide on a mantle that polishes the shell.
-  { shape: cowrie, motion: walking(FORWARD, INTO_SHELL), size: 0.95, speed: 0.18, stride: 1, roam: 3, rest: 10, fright: 'hide', wary: 4, homes: [[13, 2, 2], [-18, -26, 2], [-20, 50, 2]] },
+  { id: 'cowrie', shape: cowrie, motion: walking(FORWARD, INTO_SHELL), size: 0.95, speed: 0.18, stride: 1, roam: 3, rest: 10, fright: 'hide', wary: 4, homes: [[13, 2, 2], [-18, -26, 2], [-20, 50, 2]] },
 ]
 
 type Walker = {
@@ -114,7 +114,7 @@ export class Shellfish implements Life {
       return made
     }
     for (const species of SPECIES) {
-      const drawn = herd(species.shape(), species.motion, species.homes.reduce((sum, [, , count]) => sum + count, 0))
+      const drawn = herd(species.shape(), species.motion, species.homes.reduce((sum, [, , count]) => sum + count, 0)).as(species.id)
       for (const [nearX, nearZ, count] of species.homes) {
         const home = openSand(solids, nearX, nearZ)
         for (let i = 0; i < count; i++) {
@@ -128,8 +128,8 @@ export class Shellfish implements Life {
         }
       }
     }
-    const beds = (shape: BufferGeometry, each: number, spread: number, size: number, most: number, spots: readonly (readonly [number, number])[]) => {
-      const drawn = herd(shape, GAPING, each * spots.length)
+    const beds = (id: string, shape: BufferGeometry, each: number, spread: number, size: number, most: number, spots: readonly (readonly [number, number])[]) => {
+      const drawn = herd(shape, GAPING, each * spots.length).as(id)
       for (const [nearX, nearZ] of spots) {
         const { x, y, z } = openSand(solids, nearX, nearZ)
         for (let i = 0; i < each; i++) {
@@ -143,8 +143,8 @@ export class Shellfish implements Life {
         solids.ball(x, y, z, 0.5)
       }
     }
-    beds(oyster(), 7, 2.1, 1.25, 0.42, [[8, 3], [-16, 14], [34, 30]])
-    beds(mussel(), 13, 1.25, 0.95, 0.16, [[9.5, 24], [-9, 25], [-42, 47], [35, -62]])
+    beds('oyster', oyster(), 7, 2.1, 1.25, 0.42, [[8, 3], [-16, 14], [34, 30]])
+    beds('mussel', mussel(), 13, 1.25, 0.95, 0.16, [[9.5, 24], [-9, 25], [-42, 47], [35, -62]])
   }
 
   /** places is where the walkers are, for tests. */

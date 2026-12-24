@@ -122,13 +122,13 @@ export class Jellies implements Life {
     })
     const alone = (habits: Habits, places: readonly (readonly [number, number, number, number])[]) =>
       places.map(([x, y, z, size]) => jelly(habits, x, y, z, size))
-    const kind = (shape: BufferGeometry, tall: number, reach: number, jellies: Jelly[]) => {
+    const kind = (name: string, shape: BufferGeometry, tall: number, reach: number, jellies: Jelly[]) => {
       const material = living(motion(tall, reach), {
         transparent: true, depthWrite: false, roughness: 0.12, envMapIntensity: 1.3,
         emissive: '#7a4dff', emissiveIntensity: 0.1,
       })
       material.forceSinglePass = true
-      const herd = new Herd(scene, shape, material, jellies.length, reach > 2 ? 90 : 75)
+      const herd = new Herd(scene, shape, material, jellies.length, reach > 2 ? 90 : 75).as(name)
       // After the surface (1), or the surface would hide them from below. Before the bubbles (4).
       herd.mesh.renderOrder = 2
       return { herd, jellies }
@@ -136,9 +136,9 @@ export class Jellies implements Life {
     const moons = [...bloom(26, -8.5, 13, 28), ...bloom(-52, -11, -44, 14), ...bloom(84, -12, -46, 10)]
     const compasses = alone(COMPASS, [[-38, -8, -22, 1.35], [-40, -8, 14, 1.2], [60, -9, -22, 1.5], [-20, -8, 96, 1.4]])
     this.kinds = [
-      kind(newMoonJelly(), 0.53, 1.1, moons),
-      kind(newCompassJelly(), 0.71, 3.3, compasses),
-      kind(newLionsMane(), 0.51, 3.2, alone(LION, [[-24, -9, 50, 1.7], [-74, -9, 44, 1.9], [30, -9, -64, 1.8]])),
+      kind('moon-jelly', newMoonJelly(), 0.53, 1.1, moons),
+      kind('compass-jelly', newCompassJelly(), 0.71, 3.3, compasses),
+      kind('lions-mane-jelly', newLionsMane(), 0.51, 3.2, alone(LION, [[-24, -9, 50, 1.7], [-74, -9, 44, 1.9], [30, -9, -64, 1.8]])),
     ]
   }
 

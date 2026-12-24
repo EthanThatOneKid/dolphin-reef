@@ -69,8 +69,10 @@ export class Cephalopods implements Life {
     const own = 'attribute vec4 aPart;'
     const glossy = { roughness: 0.18, envMapIntensity: 1.4 }
     const herd = (shape: BufferGeometry, most: number) => new Herd(scene, shape, living(MOTION, glossy, own), most, 85)
-    const [coiled, round, straight] = [herd(ammonite(), 18), herd(nautilus(), 4), herd(orthocone(), 3)]
-    this.#cuttleHerd = new Herd(scene, cuttlefish(), living(FLASHING, { roughness: 0.4 }, own), 6, 70)
+    const [coiled, round, straight] = [
+      herd(ammonite(), 18).as('ammonite'), herd(nautilus(), 4).as('nautilus'), herd(orthocone(), 3).as('orthocone'),
+    ]
+    this.#cuttleHerd = new Herd(scene, cuttlefish(), living(FLASHING, { roughness: 0.4 }, own), 6, 70).as('cuttlefish')
     this.#herds = [coiled, round, straight, this.#cuttleHerd]
     const ammonites: Kind = { herd: coiled, size: 1.15, rate: 3.6, push: 2.1, roam: 9, above: 5 }
     const nautiluses: Kind = { herd: round, size: 1.25, rate: 2.6, push: 1.5, roam: 7, above: 3 }

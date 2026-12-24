@@ -141,8 +141,8 @@ export class Anemones implements Life {
         })),
       })
     }
-    this.#hosts = new Herd(scene, host(), living(FLOW, { roughness: 0.35 }), this.anemones.length, 62)
-    this.#clowns = new Herd(scene, clownfish(), living(WADDLE, { roughness: 0.25 }), this.anemones.length * 5, 38)
+    this.#hosts = new Herd(scene, host(), living(FLOW, { roughness: 0.35 }), this.anemones.length, 62).as('anemone')
+    this.#clowns = new Herd(scene, clownfish(), living(WADDLE, { roughness: 0.25 }), this.anemones.length * 5, 38).as('clownfish')
   }
 
   #decide(fish: Clown, { at, size }: Anemone, away: number, { dolphin, time }: Around) {

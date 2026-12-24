@@ -2,6 +2,10 @@ import '@/game.css'
 import {
   Color, DirectionalLight, HemisphereLight, PerspectiveCamera, PMREMGenerator, Scene, Vector3, WebGLRenderer,
 } from 'three'
+import { Album } from '@/album/album'
+import { Book } from '@/album/book'
+import { CREATURES, WORTH } from '@/album/creatures'
+import { Portraits } from '@/album/portraits'
 import { Dolphin } from '@/dolphin'
 import { Fish } from '@/fish'
 import { Flare } from '@/flare'
@@ -54,9 +58,20 @@ pod.forEach(({ dolphin }, i) => dolphin.mesh.scale.setScalar(i ? 0.72 : 0.88))
 const flare = new Flare()
 scene.add(newSurface(), new Shafts().mesh, bubbles.mesh, player.mesh, flare.group, ...pod.map(({ dolphin }) => dolphin.mesh))
 
+const album = new Album(scene, shelf())
+const book = new Book(album, new Portraits(renderer, scene.environment))
 const sensors = new Sensors()
 const sound = new Sound()
 const swimmer = newSwimmer()
+
+/** shelf is where the album is kept. Just asking for it can fail when storage is blocked. */
+function shelf() {
+  try {
+    return localStorage
+  } catch {
+    return undefined
+  }
+}
 
 // --- Input -----------------------------------------------------------------
 
@@ -119,9 +134,13 @@ for (const type of ['pointerup', 'pointercancel'] as const) {
 }
 canvas.addEventListener('contextmenu', (event) => event.preventDefault())
 
-const actions: Record<string, () => void> = { KeyC: recenter, KeyM: toggleSound, KeyF: toggleFullScreen }
+const actions: Record<string, () => void> = { KeyB: openBook, KeyC: recenter, KeyM: toggleSound, KeyF: toggleFullScreen }
 addEventListener('keydown', (event) => {
   if (event.ctrlKey || event.metaKey || event.altKey) return
+  if (book.open) {
+    if (event.code === 'KeyB') book.close()
+    return
+  }
   if (!event.repeat && started) actions[event.code]?.()
   keys.add(event.code)
   if (event.code.startsWith('Arrow') || event.code === 'Space' && started) event.preventDefault()
@@ -136,6 +155,12 @@ function recenter() {
   levelLean = sensors.tilt && leanOnScreen(sensors.tilt, screenAngle())
   if (sensors.tilt) steeredBy = 'tilt'
   say(sensors.tilt ? 'This is level now' : 'No tilt sensor is sending readings')
+}
+
+function openBook() {
+  keys.clear()
+  pointer.down = false
+  book.show()
 }
 
 function toggleSound() {
@@ -154,7 +179,7 @@ async function toggleFullScreen() {
   }
 }
 
-for (const [id, action] of [['center', recenter], ['sound', toggleSound], ['full', toggleFullScreen]] as const) {
+for (const [id, action] of [['book', openBook], ['center', recenter], ['sound', toggleSound], ['full', toggleFullScreen]] as const) {
   find(id).addEventListener('click', () => {
     void action()
     // Give Space back to sprinting.
@@ -238,10 +263,14 @@ function keepSmooth(elapsed: number) {
 
 // --- The game --------------------------------------------------------------
 
+/** For filling a page of the album. */
+const PAGE_BONUS = 2000
+
 type Mark = { t: number; x: number; y: number; z: number; yaw: number; pitch: number; roll: number }
 const wake: Mark[] = []
 let [points, found, streak, streakUntil, effort, threaded, lift] = [0, 0, 0, 0, 0, 0, 0]
 let lowAir = false
+let cardUntil = 0
 const at = new Vector3(swimmer.x, swimmer.y, swimmer.z)
 const was = at.clone()
 const eye = new Vector3(0, -5.2, -38)
@@ -313,6 +342,19 @@ function play(dt: number) {
   player.pose(swimmer.yaw, swimmer.pitch + swimmer.flip, swimmer.roll + swimmer.spin, swimmer.airborne ? 0.1 : effort, steering.turn * 0.24, dt)
   if (sprint && !swimmer.airborne && Math.random() < dt * 30) bubbles.burst(at.x, at.y, at.z, 1, 0.8)
   followers(dt)
+}
+
+album.onFind = (creature, finished) => {
+  const worth = WORTH[creature.rarity]
+  points += worth
+  book.announce(creature, worth)
+  cardUntil = sea.time.value + 4
+  sound.cheer(creature.rarity === 'common' ? 2 : creature.rarity === 'uncommon' ? 3 : 5)
+  if (album.found.size === CREATURES.size) say('Every creature found. The album is full!', 8)
+  else if (finished) {
+    points += PAGE_BONUS
+    say(`${finished.title}: page complete +${PAGE_BONUS.toLocaleString('en')}`, 5)
+  }
 }
 
 function react(event: SwimEvent) {
@@ -393,6 +435,8 @@ let last = performance.now()
 renderer.setAnimationLoop((now) => {
   const elapsed = (now - last) / 1000
   last = now
+  // The reef holds its breath while the album is open.
+  if (book.open) return
   keepSmooth(elapsed)
   const dt = Math.min(Math.max(elapsed, 0), 0.05)
   sea.time.value += dt
@@ -409,12 +453,15 @@ renderer.setAnimationLoop((now) => {
   around.time = sea.time.value
   around.dt = dt
   for (const species of life) species.update(around)
+  if (started) album.look(at, camera)
   bubbles.update(camera, dt)
   flare.update(camera, under)
   sound.update(under)
   renderer.render(scene, camera)
 
   if (sea.time.value > quietAt) find('notice').hidden = true
+  if (sea.time.value > cardUntil) find('find').hidden = true
+  show('met', `${album.found.size}/${CREATURES.size}`)
   show('pearls', `${found}/${world.pearls.length}`)
   show('points', points.toLocaleString('en'))
   fill('air', swimmer.air)
@@ -426,4 +473,4 @@ renderer.setAnimationLoop((now) => {
   if (levelLean !== undefined) canvas.dataset.level = levelLean.toFixed(1)
 })
 
-if (import.meta.env.DEV) Object.assign(window, { reef: { swimmer, pearls: world.pearls, hoops: world.hoops, info: renderer.info, renderer, scene, camera, life } })
+if (import.meta.env.DEV) Object.assign(window, { reef: { swimmer, pearls: world.pearls, hoops: world.hoops, info: renderer.info, renderer, scene, camera, life, album, book } })

@@ -60,7 +60,7 @@ export class CownoseRays implements Life {
         dodge: new Vector3(), shove: new Vector3(),
       }
     })
-    this.#herd = new Herd(scene, cownoseShape(), living(COWNOSE_MOTION), COUNT, 90)
+    this.#herd = new Herd(scene, cownoseShape(), living(COWNOSE_MOTION), COUNT, 90).as('cownose-ray')
   }
 
   /** follow sets #at to the place some way back along the path, and returns the heading there. */

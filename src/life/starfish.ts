@@ -138,21 +138,21 @@ function feather() {
 }
 
 type Species = {
-  shape: () => BufferGeometry; count: number; size: number; speed: number
+  id: string; shape: () => BufferGeometry; count: number; size: number; speed: number
   /** How much its arms snake and lift as it goes. */
   snake: number; lift: number
   swims?: boolean
 }
 const SPECIES: readonly Species[] = [
-  { shape: common, count: 12, size: 0.75, speed: 0.05, snake: 0.12, lift: 0.5 },
-  { shape: blue, count: 9, size: 0.85, speed: 0.05, snake: 0.3, lift: 0.4 },
-  { shape: cushion, count: 7, size: 0.7, speed: 0.03, snake: 0, lift: 0.1 },
+  { id: 'common-star', shape: common, count: 12, size: 0.75, speed: 0.05, snake: 0.12, lift: 0.5 },
+  { id: 'blue-star', shape: blue, count: 9, size: 0.85, speed: 0.05, snake: 0.3, lift: 0.4 },
+  { id: 'cushion-star', shape: cushion, count: 7, size: 0.7, speed: 0.03, snake: 0, lift: 0.1 },
   // The sprinter among them, on fifteen thousand tube feet.
-  { shape: sunflower, count: 5, size: 1.35, speed: 0.28, snake: 0.35, lift: 0.5 },
-  { shape: crown, count: 5, size: 1.1, speed: 0.07, snake: 0.1, lift: 0.3 },
+  { id: 'sunflower-star', shape: sunflower, count: 5, size: 1.35, speed: 0.28, snake: 0.35, lift: 0.5 },
+  { id: 'crown-of-thorns', shape: crown, count: 5, size: 1.1, speed: 0.07, snake: 0.1, lift: 0.3 },
   // Brittle stars row themselves along with their arms, never still.
-  { shape: brittle, count: 14, size: 0.85, speed: 0.4, snake: 1, lift: 0.4 },
-  { shape: feather, count: 9, size: 1.05, speed: 0.04, snake: 0.18, lift: 0.3, swims: true },
+  { id: 'brittle-star', shape: brittle, count: 14, size: 0.85, speed: 0.4, snake: 1, lift: 0.4 },
+  { id: 'feather-star', shape: feather, count: 9, size: 1.05, speed: 0.04, snake: 0.18, lift: 0.3, swims: true },
 ]
 
 type Star = {
@@ -173,7 +173,7 @@ export class Starfish implements Life {
 
   constructor(scene: Scene, random: () => number, solids: Solids) {
     for (const [kind, species] of SPECIES.entries()) {
-      const herd = new Herd(scene, species.shape(), living(MOTION, { roughness: 0.4 }, 'attribute vec4 aPart;'), species.count, 55)
+      const herd = new Herd(scene, species.shape(), living(MOTION, { roughness: 0.4 }, 'attribute vec4 aPart;'), species.count, 55).as(species.id)
       this.#herds.push(herd)
       for (let i = 0; i < species.count; i++) {
         const at = new Vector3()

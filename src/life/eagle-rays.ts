@@ -51,7 +51,7 @@ export class EagleRays implements Life {
       ]),
       flight(4, 20, [[104, -9, -24], [140, -9, -10], [140, -9, -60], [100, -9, -84], [66, -9, -66], [74, -9, -24]]),
     ]
-    this.#herd = new Herd(scene, eagleShape(random), living(EAGLE_MOTION, { roughness: 0.24 }), 13, 85)
+    this.#herd = new Herd(scene, eagleShape(random), living(EAGLE_MOTION, { roughness: 0.24 }), 13, 85).as('eagle-ray')
   }
 
   #slot({ at, yaw }: Cruiser, i: number) {
