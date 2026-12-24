@@ -7,6 +7,8 @@ import { Fish } from '@/fish'
 import { Flare } from '@/flare'
 import { floorAt, seeded } from '@/ground'
 import { Hoops } from '@/hoops'
+import type { Around } from '@/life/kit'
+import { newLife } from '@/life/all'
 import { screenAngle, Sensors } from '@/sensors'
 import { Solids } from '@/solids'
 import { Sound } from '@/sound'
@@ -44,6 +46,7 @@ const solids = new Solids()
 const world = new World(scene, random, solids)
 const hoops = new Hoops(scene, world.hoops, solids)
 const fish = new Fish(scene, random, floorAt)
+const life = newLife(scene, random, solids, () => sound.gull())
 const bubbles = new Bubbles(world.pearls)
 const player = new Dolphin()
 const pod = [{ dolphin: new Dolphin(), delay: 0.16, side: 2.5 }, { dolphin: new Dolphin(), delay: 0.32, side: -2.7 }]
@@ -252,6 +255,19 @@ function splash(x: number, z: number, size: number) {
   sound.splash(size)
 }
 
+const around: Around = {
+  dolphin: at, velocity: new Vector3(), camera, solids, time: 0, dt: 0,
+  splash(x, z, size) {
+    const away = Math.hypot(x - eye.x, z - eye.z)
+    if (away > 90) return
+    bubbles.burst(x, 0.1, z, Math.ceil(24 * size), 5 * Math.sqrt(size), true)
+    if (size > 0.2 && away < 45) sound.splash(size * (1 - away / 45))
+  },
+  puff(x, y, z, count) {
+    if (Math.hypot(x - eye.x, y - eye.y, z - eye.z) < 50) bubbles.burst(x, y, z, Math.min(count, 14), 1.4)
+  },
+}
+
 function play(dt: number) {
   const asked = started ? readSteering() : { turn: Math.sin(sea.time.value * 0.3) * 0.25, climb: Math.sin(sea.time.value * 0.5) * 0.12 }
   const quick = 1 - Math.exp(-9 * dt)
@@ -389,6 +405,10 @@ renderer.setAnimationLoop((now) => {
   world.update(camera.position, dt)
   hoops.update(dt)
   fish.update(at, camera, floorAt, solids, dt)
+  around.velocity.set(swimmer.vx, swimmer.vy, swimmer.vz)
+  around.time = sea.time.value
+  around.dt = dt
+  for (const species of life) species.update(around)
   bubbles.update(camera, dt)
   flare.update(camera, under)
   sound.update(under)
@@ -406,4 +426,4 @@ renderer.setAnimationLoop((now) => {
   if (levelLean !== undefined) canvas.dataset.level = levelLean.toFixed(1)
 })
 
-if (import.meta.env.DEV) Object.assign(window, { reef: { swimmer, pearls: world.pearls, hoops: world.hoops, info: renderer.info, renderer, scene, camera } })
+if (import.meta.env.DEV) Object.assign(window, { reef: { swimmer, pearls: world.pearls, hoops: world.hoops, info: renderer.info, renderer, scene, camera, life } })

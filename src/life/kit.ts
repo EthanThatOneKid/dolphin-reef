@@ -29,16 +29,17 @@ export type Mood = readonly [number, number?, number?, number?]
 /**
  * living is a glossy material whose shape moves. "motion" is GLSL that changes "transformed", and can read
  * uTime and aMood (see Mood). Every copy sharing a material shares the motion, each with its own mood.
+ * "own" declares any other attributes the geometry carries.
  */
-export function living(motion: string, extra: MeshStandardMaterialParameters = {}): MeshStandardMaterial {
+export function living(motion: string, extra: MeshStandardMaterialParameters = {}, own = ''): MeshStandardMaterial {
   const material = new MeshStandardMaterial({ roughness: 0.3, vertexColors: true, side: DoubleSide, ...extra })
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = sea.time
-    shader.vertexShader = `uniform float uTime;\nattribute vec4 aMood;\n${shader.vertexShader}`
+    shader.vertexShader = `uniform float uTime;\nattribute vec4 aMood;\n${own}\n${shader.vertexShader}`
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n${motion}`)
   }
   // three tells materials apart by the text of the function above, which is the same for all of them.
-  material.customProgramCacheKey = () => `living ${motion}`
+  material.customProgramCacheKey = () => `living ${own} ${motion}`
   return material
 }
 
