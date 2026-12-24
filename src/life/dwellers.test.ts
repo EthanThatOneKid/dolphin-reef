@@ -96,8 +96,10 @@ describe('dwellers', () => {
       expect(ahead).toBeLessThan(0.01)
     })
     around.dolphin.copy(crab.at).add(new Vector3(0, 3, 4))
-    run(1.5)
-    expect(crab.claws).toBeGreaterThan(0.9)
+    // One that was already running may get away and lower them again.
+    let highest = 0
+    run(1.5, () => { highest = Math.max(highest, crab.claws) })
+    expect(highest).toBeGreaterThan(0.9)
   })
 
   it('has a pufferfish that swells when crowded, and trumpetfish that hang head-down', () => {
