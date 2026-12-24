@@ -133,6 +133,8 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 @media (max-width: 620px) {
   #hud { gap: 10px 14px; flex-wrap: wrap; justify-content: center; border-radius: 18px; padding: 7px 12px; width: calc(100vw - 20px); }
   .tube { width: 72px; }
+  /* Below the message, which takes up the width. */
+  #find { top: calc(max(14px, env(safe-area-inset-top)) + 44px); left: 50%; transform: translateX(-50%); white-space: nowrap; }
 }
 @media (max-height: 460px) {
   h1 { font-size: 28px; }
