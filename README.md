@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://ethanthatonekid.github.io/dolphin-reef/"><img src="docs/cover.jpg" alt="Dolphin Reef: dolphins leaping through a green hoop above a bright blue sea" /></a>
+  <a href="https://ethanthatonekid.github.io/dolphin-reef/"><img src="docs/cover.jpg" alt="Iridelphin: dolphins leaping through a green hoop above a bright blue sea" /></a>
 </p>
 
 <h3 align="center">A Frutiger Aero ocean, and you are the dolphin.</h3>
@@ -10,7 +10,7 @@
 </p>
 
 Remember when the future was glossy? Glass bubbles, gel buttons, bright water, green hills with wind
-turbines, and tropical fish on every desktop. That look is called **Frutiger Aero**, and Dolphin Reef is
+turbines, and tropical fish on every desktop. That look is called **Frutiger Aero**, and Iridelphin is
 a whole living sea of it.
 
 - **Steer by tilting.** Turn your phone like a steering wheel. Keyboard, mouse and touch work too.
