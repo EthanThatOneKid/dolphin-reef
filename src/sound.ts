@@ -115,6 +115,20 @@ export class Sound {
     }
   }
 
+  /** sonar is one clear ping that rings on. */
+  sonar() {
+    const now = this.#context?.currentTime
+    if (now === undefined) return
+    this.#tone('sine', 1250, 1130, now, 0.004, 0.9, 0.16, 0, this.#echo)
+    this.#tone('sine', 2500, 2260, now, 0.004, 0.3, 0.04, 0, this.#echo)
+  }
+
+  /** echo is something new answering the ping. */
+  echo() {
+    this.#chime(1760, 0.12)
+    this.#chime(2217, 0.1, 0.09)
+  }
+
   #chime(pitch: number, volume: number, wait = 0) {
     if (!this.#context) return
     const now = this.#context.currentTime + wait

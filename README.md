@@ -78,8 +78,12 @@ where ✕ deletes a world after asking.
 6. **Turn round.** Keep turning hard and the turn gets tighter. Or keep diving, or climbing from the
    deep, without sprinting: you loop right round. Tilting well past a full dive or climb does it at once.
 7. **Breathe.** Come up when the green bar runs low.
+8. **Call.** Sonar sends a ring of light through the reef. Creatures glow as it passes, and the ones missing
+   from your album get a mark that leads you to them. Press **Sonar**, or tap the screen quickly.
+9. **Rest.** Press **Watch** and put your feet up: the reef goes about its day, one animal after another.
+   Tap to swim on.
 
-Other keys: **B** album, **C** make this way of holding it level, **M** sound, **F** full screen.
+Other keys: **E** sonar, **V** watch, **B** album, **C** make this way of holding it level, **M** sound, **F** full screen.
 
 ## On the back of the box
 

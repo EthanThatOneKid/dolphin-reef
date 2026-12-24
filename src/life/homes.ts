@@ -1,5 +1,6 @@
 import { Frustum, Matrix4, Sphere, Vector3, type PerspectiveCamera } from 'three'
 import { CITY, floorAt } from '@/ground'
+import { census } from '@/life/kit'
 import type { Solids } from '@/solids'
 
 /** ease is how much of the way to go in dt seconds. */
@@ -67,6 +68,7 @@ export class View {
 
   /** shows says whether anything within "reach" of a place is in the picture. */
   shows(at: Vector3, reach: number) {
+    if (census.on) return true
     this.#sphere.center.copy(at)
     this.#sphere.radius = reach
     return this.#frustum.intersectsSphere(this.#sphere)

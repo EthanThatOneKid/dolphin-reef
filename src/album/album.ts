@@ -1,4 +1,4 @@
-import { InstancedMesh, Vector3, type PerspectiveCamera, type Scene } from 'three'
+import { InstancedMesh, Matrix4, Vector3, type PerspectiveCamera, type Scene } from 'three'
 import { CREATURES, PAGES, type Creature, type Page } from '@/album/creatures'
 
 /** Looks at this many species in each frame. All of them get their turn about twice a second. */
@@ -23,6 +23,19 @@ export class Album {
   /** model is the mesh that draws a creature. */
   model(id: string): InstancedMesh | undefined {
     return this.#species.find(({ name }) => name === id)
+  }
+
+  /** each visits every animal in the scene: the middle of its body, its size and the mesh that draws it. */
+  each(visit: (id: string, at: Vector3, size: number, mesh: InstancedMesh) => void, only?: InstancedMesh) {
+    for (const mesh of only ? [only] : this.#species) {
+      if (!mesh.visible) continue
+      if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere()
+      const { center, radius } = mesh.geometry.boundingSphere!
+      for (let i = 0; i < mesh.count; i++) {
+        mesh.getMatrixAt(i, matrix)
+        visit(mesh.name, middle.copy(center).applyMatrix4(matrix), radius * matrix.getMaxScaleOnAxis(), mesh)
+      }
+    }
   }
 
   /** look checks whether the dolphin is now close to something new that is also on screen. */
@@ -61,4 +74,4 @@ export class Album {
   }
 }
 
-const at = new Vector3()
+const [at, middle, matrix] = [new Vector3(), new Vector3(), new Matrix4()]

@@ -267,6 +267,8 @@ class Companions {
     for (const [species, count, name] of [[BUTTERFLY, 3, 'butterflyfish'], [CLOWN, 3, 'clownfish'], [IDOL, 2, 'moorish-idol']] as const) {
       const mesh = new InstancedMesh(closeFish(species), material, count)
       mesh.name = name
+      mesh.userData.company = true
+      material.defines!.CREATURE = ''
       mesh.frustumCulled = false
       scene.add(mesh)
       for (let index = 0; index < count; index++, n++) {
@@ -424,6 +426,7 @@ export class Fish {
       }
       const mesh = new InstancedMesh(fishShape(paint, tall), material, SCHOOLS * EACH)
       mesh.name = name
+      material.defines!.CREATURE = ''
       mesh.frustumCulled = false
       const schools = Array.from({ length: SCHOOLS }, (_, n): School => {
         const [angle, away] = [random() * 6.283, n === 0 ? 12 + random() * 14 : 35 + random() * 130]
@@ -455,11 +458,11 @@ export class Fish {
   #scale = new Vector3()
   #away = new Vector3()
 
-  /** update moves every fish. Call it after the camera has moved. */
-  update(dolphin: Vector3, camera: PerspectiveCamera, floor: Floor, solids: Pick<Solids, 'push'>, dt: number) {
+  /** update moves every fish. Call it after the camera has moved. When it goes off "alone", the companions wait. */
+  update(dolphin: Vector3, camera: PerspectiveCamera, floor: Floor, solids: Pick<Solids, 'push'>, dt: number, alone = false) {
     const t = sea.time.value
     this.#frame++
-    this.#companions.update(dolphin, camera, floor, solids, dt)
+    if (!alone) this.#companions.update(dolphin, camera, floor, solids, dt)
     for (const { mesh, schools, size } of this.#kinds) {
       schools.forEach((school, n) => school.members.forEach((fish, i) => {
         const along = school.start + t * school.speed + fish.lag

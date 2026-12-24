@@ -9,6 +9,12 @@ export const SUN = new Vector3(0.25, 0.44, 0.86).normalize()
 /** sea holds what every water shader reads: seconds passed, and 1 when the camera is underwater. */
 export const sea = { time: { value: 0 }, under: { value: 1 } }
 
+/**
+ * ring is the light of a sonar call: where it started, and how far it has come. 0 is no call. Things light up
+ * as it passes, and creatures go on glowing for a while.
+ */
+export const ring = { from: new Vector3(), reach: 0 }
+
 /** All colours here are written as they appear on screen. */
 const GLSL = `
 const vec3 SUN = vec3(0.2506, 0.4411, 0.8621);
@@ -57,7 +63,8 @@ vec3 distant(vec3 d, float under) { return mix(vec3(0.74, 0.95, 1.0), waterColor
 /**
  * installWater swaps three's fog for the sea, so every stock material picks up
  * the water's colour and the light rippling over it. The two numbers a linear
- * fog carries become the time and whether the camera is underwater. A material
+ * fog carries become the time, and whether the camera is underwater plus how far the
+ * sonar ring has come. The fog's colour is where that ring started. A material
  * that defines OWN_CAUSTIC draws its own rippling light, so it gets none here.
  */
 export function installWater() {
@@ -68,9 +75,9 @@ export function installWater() {
     ${GLSL}
   #endif`
   ShaderChunk.fog_fragment = `#ifdef USE_FOG
-    float seaDistance = length(vFogRay);
-    #ifndef OWN_CAUSTIC
+    float seaDistance = length(vFogRay), seaUnder = min(fogFar, 1.0);
     vec3 seaPoint = cameraPosition + vFogRay;
+    #ifndef OWN_CAUSTIC
     if (seaPoint.y < 0.0 && seaDistance < 110.0) {
       vec3 seaNormal = normalize(cross(dFdx(vFogRay), dFdy(vFogRay)));
       float lit = smoothstep(-0.1, 0.8, seaNormal.y) * exp(seaPoint.y * 0.022);
@@ -80,9 +87,21 @@ export function installWater() {
     #endif
     // The era's look is oversaturated.
     gl_FragColor.rgb = max(mix(vec3(dot(gl_FragColor.rgb, vec3(0.3, 0.59, 0.11))), gl_FragColor.rgb, 1.3), 0.0);
-    gl_FragColor.rgb = mix(gl_FragColor.rgb, distant(vFogRay / seaDistance, fogFar), haze(seaDistance, fogFar));
+    gl_FragColor.rgb = mix(gl_FragColor.rgb, distant(vFogRay / seaDistance, seaUnder), haze(seaDistance, seaUnder));
+    if (fogFar > 1.0) {
+      float gone = distance(seaPoint, fogColor), behind = fogFar - 1.0 - gone;
+      float front = exp(-behind * behind * 0.5) + step(0.0, behind) * exp(-behind * 0.22) * 0.3;
+      float glow = front * 0.75;
+      #ifdef CREATURE
+      glow = max(glow, smoothstep(0.0, 2.0, behind) * (1.0 - smoothstep(60.0, 190.0, behind)) * 0.5);
+      #endif
+      gl_FragColor.rgb += vec3(0.25, 1.0, 0.9) * glow * (1.0 - smoothstep(45.0, 75.0, gone)) * exp(-seaDistance * 0.012);
+    }
   #endif`
-  return new Fog(0xffffff, 0, 1)
+  const fog = new Fog(0xffffff, 0, 1)
+  // These are places, not colours, so three must not adjust them for the screen.
+  fog.color.getRGB = (target) => Object.assign(target, { r: ring.from.x, g: ring.from.y, b: ring.from.z })
+  return fog
 }
 
 /** newBackdrop is the far distance: open water below the surface, sky, clouds and aurora above. */

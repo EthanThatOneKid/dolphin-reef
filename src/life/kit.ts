@@ -20,6 +20,12 @@ export type Around = {
   puff(x: number, y: number, z: number, count: number): void
 }
 
+/**
+ * census asks for every animal in range to be drawn, also those beside and behind the camera, so that the places in
+ * their meshes can be read. Only for a moment at a time: normally the ones out of view cost nothing.
+ */
+export const census = { on: false }
+
 /** Life is one or more species that look after themselves. */
 export type Life = { update(around: Around): void }
 
@@ -86,6 +92,8 @@ export class Herd {
   /** as names the creature, so that the album can recognise it. */
   as(name: string): this {
     this.mesh.name = name
+    // Sonar lights up creatures more than their surroundings.
+    ;(this.mesh.material as MeshStandardMaterial).defines!.CREATURE = ''
     return this
   }
 
@@ -103,9 +111,9 @@ export class Herd {
     AT.subVectors(at, this.#eye)
     // Anything up to 12 behind the camera stays, since big animals reach into view from there.
     const [square, ahead] = [AT.lengthSq(), AT.dot(this.#view)]
-    if (this.#count >= this.#most || square > this.#range ** 2 || ahead < -12) return false
+    if (this.#count >= this.#most || square > this.#range ** 2 || ahead < -12 && !census.on) return false
     // The same allowance to the sides, for anything not close by.
-    if (square > 400 && Math.sqrt(square - ahead * ahead) > Math.max(0, ahead) * this.#widest + 12) return false
+    if (!census.on && square > 400 && Math.sqrt(square - ahead * ahead) > Math.max(0, ahead) * this.#widest + 12) return false
     matrix.compose(at, turn, ONE.setScalar(scale))
     this.mesh.setMatrixAt(this.#count, matrix)
     this.#mood.setXYZW(this.#count, mood[0], mood[1] ?? 0, mood[2] ?? 0, mood[3] ?? 0)
