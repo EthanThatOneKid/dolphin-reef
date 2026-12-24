@@ -11,11 +11,11 @@ type Paint = (z: number, y: number) => string
 type Floor = (x: number, z: number) => number
 
 // Reef fish, painted by position: z runs from -1 (tail) to 1 (nose), y from -1 to 1.
-const KINDS: readonly { paint: Paint; tall: number; size: number }[] = [
-  { tall: 0.42, size: 0.5, paint: (z) => [0.55, 0.02, -0.52].some((at) => Math.abs(z - at) < 0.1) ? '#ffffff' : '#ff6a00' },
-  { tall: 0.62, size: 0.6, paint: (z) => z < -0.62 ? '#ffffff' : '#ffe100' },
-  { tall: 0.5, size: 0.62, paint: (z, y) => z < -0.66 ? '#ffe000' : y > 0.2 - z * 0.35 && z < 0.5 ? '#0a1c78' : '#1673ff' },
-  { tall: 0.38, size: 0.42, paint: (z, y) => y > 0 ? '#ff3fa8' : z > -0.2 ? '#ffd34d' : '#ff8f3a' },
+const KINDS: readonly { name: string; paint: Paint; tall: number; size: number }[] = [
+  { name: 'clownfish', tall: 0.42, size: 0.5, paint: (z) => [0.55, 0.02, -0.52].some((at) => Math.abs(z - at) < 0.1) ? '#ffffff' : '#ff6a00' },
+  { name: 'yellow-tang', tall: 0.62, size: 0.6, paint: (z) => z < -0.62 ? '#ffffff' : '#ffe100' },
+  { name: 'blue-tang', tall: 0.5, size: 0.62, paint: (z, y) => z < -0.66 ? '#ffe000' : y > 0.2 - z * 0.35 && z < 0.5 ? '#0a1c78' : '#1673ff' },
+  { name: 'royal-gramma', tall: 0.38, size: 0.42, paint: (z, y) => y > 0 ? '#ff3fa8' : z > -0.2 ? '#ffd34d' : '#ff8f3a' },
 ]
 const SCHOOLS = 4
 const EACH = 16
@@ -264,8 +264,9 @@ class Companions {
         transformed.x += sin(uTime * 6.5 + position.z * 2.2 + float(gl_InstanceID) * 2.1) * 0.05 * behind * behind;`)
     }
     let n = 0
-    for (const [species, count] of [[BUTTERFLY, 3], [CLOWN, 3], [IDOL, 2]] as const) {
+    for (const [species, count, name] of [[BUTTERFLY, 3, 'butterflyfish'], [CLOWN, 3, 'clownfish'], [IDOL, 2, 'moorish-idol']] as const) {
       const mesh = new InstancedMesh(closeFish(species), material, count)
+      mesh.name = name
       mesh.frustumCulled = false
       scene.add(mesh)
       for (let index = 0; index < count; index++, n++) {
@@ -412,7 +413,7 @@ export class Fish {
   #kinds: { mesh: InstancedMesh; schools: School[]; size: number }[] = []
 
   constructor(scene: Scene, random: () => number, floor: Floor) {
-    for (const { paint, tall, size } of KINDS) {
+    for (const { name, paint, tall, size } of KINDS) {
       const material = new MeshStandardMaterial({ vertexColors: true, roughness: 0.28, envMapIntensity: 0.8 })
       material.onBeforeCompile = (shader) => {
         shader.uniforms.uTime = sea.time
@@ -422,6 +423,7 @@ export class Fish {
           transformed.x += sin(uTime * 11.0 + position.z * 2.6 + float(gl_InstanceID) * 1.7) * 0.075 * back * back;`)
       }
       const mesh = new InstancedMesh(fishShape(paint, tall), material, SCHOOLS * EACH)
+      mesh.name = name
       mesh.frustumCulled = false
       const schools = Array.from({ length: SCHOOLS }, (_, n): School => {
         const [angle, away] = [random() * 6.283, n === 0 ? 12 + random() * 14 : 35 + random() * 130]

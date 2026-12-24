@@ -98,6 +98,13 @@ export class Sound {
     for (let i = 0; i < Math.min(notes, CHIMES.length); i++) this.#chime(CHIMES[i] * 1.5, 0.12, i * 0.07)
   }
 
+  /** gull is a gull's cry: a few falling yelps. */
+  gull() {
+    const now = this.#context?.currentTime
+    if (now === undefined) return
+    for (let i = 0; i < 3; i++) this.#tone('triangle', 1500 - i * 60, 900 - i * 40, now + i * 0.24, 0.03, 0.2, 0.05)
+  }
+
   /** call is a dolphin's whistle. */
   call() {
     const context = this.#context
