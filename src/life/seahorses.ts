@@ -1,5 +1,6 @@
 import { Color, CylinderGeometry, Vector3, type BufferGeometry, type Scene } from 'three'
 import { sheet } from '@/coral'
+import { place } from '@/layout'
 import { ball, curve, join, paint } from '@/life/anatomy'
 import { between, ease, settle, smooth, swing, View, wild } from '@/life/homes'
 import { facing, Herd, living, type Around, type Life } from '@/life/kit'
@@ -164,7 +165,7 @@ export class Seahorses implements Life {
 
   constructor(scene: Scene, random: () => number, solids: Solids) {
     const near = [[9, -8], [-11, 6], [12, 34], [-24, -14]]
-    for (const [x, z] of [...near, ...wild(random, 5)]) {
+    for (const [x, z] of [...near.map(([x, z]) => place(x, z)), ...wild(random, 5)]) {
       const middle = settle(solids, x, z, 1.4)
       const stems = Array.from({ length: 9 }, (_, i): Stem => {
         const [angle, away] = [i * 2.4 + random() * 0.5, 0.62 * Math.sqrt(i + 0.3)]

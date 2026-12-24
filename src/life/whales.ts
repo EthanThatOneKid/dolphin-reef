@@ -1,4 +1,5 @@
 import { Vector3, type Scene } from 'three'
+import { placed } from '@/layout'
 import { Cruiser, ease, headingTo, loopOf, type Gait } from '@/life/cruiser'
 import { Herd, living, type Around, type Life } from '@/life/kit'
 import { WHALE_MOTION, whaleShape } from '@/life/wanderer-shapes'
@@ -36,7 +37,7 @@ export class Whales implements Life {
   ], 14)
 
   constructor(scene: Scene, random: () => number) {
-    const start = new Vector3(56, -13, 34)
+    const start = new Vector3(...placed([56, -13, 34], 5))
     const yaw = headingTo(start, this.#journey.points[0])
     const newWhale = (gait: Gait, size: number, awash: number, down: number, at: Vector3): Whale => ({
       body: new Cruiser(gait, at, yaw), size, mode: 'swim', left: down * 0.4, breaths: 0, next: 0, spray: 0, burst: 0,

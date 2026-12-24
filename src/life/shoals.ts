@@ -1,5 +1,6 @@
 import { Vector3, type BufferGeometry, type Scene } from 'three'
 import { floorAt } from '@/ground'
+import { placed } from '@/layout'
 import { ASLEEP, Flock, type Habits } from '@/life/flock'
 import { Herd, living, type Around, type Life } from '@/life/kit'
 import { ease, Sight } from '@/life/lane'
@@ -42,7 +43,7 @@ export class Shoals implements Life {
 
   constructor(scene: Scene, random: () => number, _solids: Solids) {
     const school = (habits: Omit<Habits, 'count'>, count: number, x: number, y: number, z: number): School => {
-      const home = new Vector3(x, y, z)
+      const home = new Vector3(...placed([x, y, z], 5))
       return {
         flock: new Flock({ ...habits, count }, home, random), home, goal: home.clone(),
         until: 5 + random() * 8, mode: 'stay', keen: 0, side: 1,

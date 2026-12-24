@@ -1,6 +1,7 @@
 import { Color, SphereGeometry, Vector3, type BufferGeometry, type Scene } from 'three'
 import { sheet } from '@/coral'
 import { floorAt } from '@/ground'
+import { place } from '@/layout'
 import { join, paint } from '@/life/anatomy'
 import { between, ease, settle, swing, threat, View, wild } from '@/life/homes'
 import { facing, Herd, living, type Around, type Life } from '@/life/kit'
@@ -84,7 +85,7 @@ export class Scallops implements Life {
 
   constructor(scene: Scene, random: () => number, solids: Solids) {
     const near = [[4, -14], [-8, 17], [8, 27], [-7, 44]]
-    for (const [x, z] of [...near, ...wild(random, 5)]) {
+    for (const [x, z] of [...near.map(([x, z]) => place(x, z)), ...wild(random, 5)]) {
       const middle = settle(solids, x, z, 1.5)
       const count = 4 + Math.floor(random() * 4)
       for (let i = 0; i < count; i++) {

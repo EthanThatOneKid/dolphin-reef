@@ -7,6 +7,7 @@ import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { corals, grass, PLANT_RANGE } from '@/coral'
 import { CITY, floorAt, ISLANDS, newTerrain, noise } from '@/ground'
 import { isOpen, type HoopSpot } from '@/hoops'
+import { bubbles, place } from '@/layout'
 import type { Solid, Solids } from '@/solids'
 import { newGlass, sea, type Pearl } from '@/water'
 
@@ -145,9 +146,7 @@ export class World {
     this.#plants = [...corals(scene, random, solids), ...grass(scene, random)]
     this.#city(scene, random, solids)
     this.#islands(scene, random, solids)
-    // The first bubble world hangs in view of the start.
-    const spots = [[-20, -8, 26, 6.5, 0], [30, -11, -30, 6, 2], [-62, -11, -18, 8, 1], [8, -10, 112, 8, 2], [-30, -10, -105, 7, 0], [150, -11, -30, 9, 1]]
-    for (const [x, y, z, radius, kind] of spots) {
+    for (const [x, y, z, radius, kind] of bubbles) {
       const height = Math.max(y, floorAt(x, z) + radius + 1)
       this.#float(scene, bubbleWorld(this.#kit, radius, kind), x, height, z, solids.ball(x, height, z, radius))
     }
@@ -206,7 +205,9 @@ export class World {
 
   #arches(scene: Scene, random: () => number, solids: Solids) {
     const material = new MeshStandardMaterial({ color: '#8fd0c0', roughness: 0.7 })
-    for (const [x, z] of [[0, 24], [-42, 40], [35, -70], [-70, -60], [95, 5]]) {
+    // The first stands across the first swim.
+    const others = [[-42, 40], [35, -70], [-70, -60], [95, 5]].map(([x, z]) => place(x, z, 9, 9))
+    for (const [x, z] of [[0, 24], ...others]) {
       const geometry = mergeVertices(new TorusGeometry(6, 1.5, 18, 60, Math.PI).deleteAttribute('uv').deleteAttribute('normal'))
       const points = geometry.getAttribute('position') as BufferAttribute
       for (let i = 0; i < points.count; i++) {
@@ -247,6 +248,8 @@ export class World {
         const hooped = i === 2 && ground < -7 && (leap || trail % 3 === 0 && trail > 0)
         // Go over whatever is in the way, such as the glass dome of the city.
         while (y < -2 && !(hooped ? isOpen({ x, y, z, yaw: heading }, solids) : !solids.push({ x, y, z }, 1))) y += 0.25
+        // Out of the water if need be. A pearl inside something could never be taken.
+        while (y < 6 && solids.push({ x, y, z }, 1)) y += 0.25
         // Skip the few that would land on a beach.
         if (ground < -4) this.pearls.push({ x, y, z, taken: false })
         const hoop = { x, y: leap ? 3.1 : y, z, yaw: heading }

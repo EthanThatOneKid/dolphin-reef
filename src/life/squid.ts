@@ -2,6 +2,7 @@ import { Color, Quaternion, SphereGeometry, Vector3, type BufferGeometry, type S
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { painted, sheet } from '@/coral'
 import { floorAt } from '@/ground'
+import { placed } from '@/layout'
 import { facing, Herd, living, type Around } from '@/life/kit'
 import { ease, laneAt, turnTo, type Sight } from '@/life/lane'
 import { eyes, loft, mark, type Slice } from '@/life/loft'
@@ -101,7 +102,7 @@ export class Squids {
 
   constructor(scene: Scene, random: () => number, homes: readonly (readonly [number, number, number, number])[]) {
     this.squads = homes.map(([x, y, z, count]): Squad => {
-      const at = new Vector3(x, y, z)
+      const at = new Vector3(...placed([x, y, z]))
       const yaw = random() * 6.283
       return {
         at, yaw, home: at.clone(), goal: at.clone(), velocity: new Vector3(),

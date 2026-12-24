@@ -156,7 +156,7 @@ export function corals(scene: Scene, random: () => number, solids: Solids): Inst
 
   kinds.forEach(({ count, size, height }, kind) => {
     for (let i = 0; i < count; i++) {
-      let [x, y, z, garden] = [0, 0, 0, 0]
+      let [x, y, z, garden, tries] = [0, 0, 0, 0, 0]
       do {
         garden = Math.floor(random() ** 1.35 * gardens.length)
         const [gx, gz, spread] = gardens[garden]
@@ -165,11 +165,15 @@ export function corals(scene: Scene, random: () => number, solids: Solids): Inst
         z = gz + Math.sin(angle) * away
         y = floorAt(x, z)
       } while (
-        y > -3 || Math.hypot(x - CITY.x, z - CITY.z) < 21
-        // Each garden grows eight of the kinds, a different eight each time. It gives them character and saves drawing.
-        || (kind * 5 + themes[garden]) % kinds.length >= 8
-        || giants.some((giant) => Math.hypot(x - giant.x, z - giant.z) < giant.clear)
+        ++tries < 2000 && (
+          y > -3 || Math.hypot(x - CITY.x, z - CITY.z) < 21
+          // Each garden grows eight of the kinds, a different eight each time. It gives them character and saves drawing.
+          // In some worlds no garden that suits a kind has room for it. Then any garden will do.
+          || tries < 400 && (kind * 5 + themes[garden]) % kinds.length >= 8
+          || giants.some((giant) => Math.hypot(x - giant.x, z - giant.z) < giant.clear)
+        )
       )
+      if (tries >= 2000) continue
       // Mostly small, now and then twice the size.
       put(kind, x, y, z, Math.min(size * (0.5 + random() ** 1.7 * 1.2), Math.max(0.4, (-1.5 - y) / height)))
     }

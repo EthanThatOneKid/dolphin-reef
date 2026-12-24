@@ -1,5 +1,6 @@
 import { MathUtils, Quaternion, Vector3, type BufferGeometry, type Scene } from 'three'
 import { floorAt } from '@/ground'
+import { place } from '@/layout'
 import { Herd, living, type Around, type Life } from '@/life/kit'
 import {
   conch, cowrie, hermitCrab, horseshoeCrab, lobster, mussel, oyster, shrimp, spiderCrab, swimmingCrab,
@@ -116,7 +117,7 @@ export class Shellfish implements Life {
     for (const species of SPECIES) {
       const drawn = herd(species.shape(), species.motion, species.homes.reduce((sum, [, , count]) => sum + count, 0)).as(species.id)
       for (const [nearX, nearZ, count] of species.homes) {
-        const home = openSand(solids, nearX, nearZ)
+        const home = openSand(solids, ...place(nearX, nearZ))
         for (let i = 0; i < count; i++) {
           const at = new Vector3(home.x + (random() - 0.5) * count * 1.3, 0, home.z + (random() - 0.5) * count * 1.3)
           at.y = floorAt(at.x, at.z)
@@ -131,7 +132,7 @@ export class Shellfish implements Life {
     const beds = (id: string, shape: BufferGeometry, each: number, spread: number, size: number, most: number, spots: readonly (readonly [number, number])[]) => {
       const drawn = herd(shape, GAPING, each * spots.length).as(id)
       for (const [nearX, nearZ] of spots) {
-        const { x, y, z } = openSand(solids, nearX, nearZ)
+        const { x, y, z } = openSand(solids, ...place(nearX, nearZ))
         for (let i = 0; i < each; i++) {
           const [angle, away] = [i * 2.4, Math.sqrt(i / each) * spread]
           const at = new Vector3(x + Math.cos(angle) * away, 0, z + Math.sin(angle) * away)

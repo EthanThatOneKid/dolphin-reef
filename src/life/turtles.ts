@@ -1,5 +1,6 @@
 import { Vector3, type Scene } from 'three'
 import { floorAt } from '@/ground'
+import { place } from '@/layout'
 import { Cruiser, clearOf, ease, headingTo, type Gait } from '@/life/cruiser'
 import { Herd, living, type Around, type Life } from '@/life/kit'
 import { TURTLE_MOTION, turtleShape } from '@/life/wanderer-shapes'
@@ -30,7 +31,8 @@ export class Turtles implements Life {
   #away = new Vector3()
 
   constructor(scene: Scene, random: () => number) {
-    this.#turtles = HOMES.map(([x, z], i): Turtle => {
+    this.#turtles = HOMES.map(([nearX, nearZ], i): Turtle => {
+      const [x, z] = place(nearX, nearZ, 8, 5)
       const home = new Vector3(x, 0, z)
       const goal = this.#pasture(home, random)
       const at = goal.clone()

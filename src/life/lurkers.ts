@@ -1,6 +1,7 @@
 import { Color, CylinderGeometry, Quaternion, Vector3, type BufferGeometry, type Scene } from 'three'
 import { sheet } from '@/coral'
 import { floorAt } from '@/ground'
+import { place } from '@/layout'
 import { ball, hull, join, paint, steps } from '@/life/anatomy'
 import { between, ease, settle, smooth, swing, View, wild } from '@/life/homes'
 import { facing, Herd, living, type Around, type Life } from '@/life/kit'
@@ -163,7 +164,7 @@ export class Lurkers implements Life {
       at, velocity: new Vector3(), yaw: random() * 6.283, pitch: 0, size, phase: random() * 6, goal: at.clone(),
       until: random() * 5,
     })
-    for (const [x, z] of [[7, 20], [-23, 3], [12, -26], ...wild(random, 4)]) {
+    for (const [x, z] of [...[[7, 20], [-23, 3], [12, -26]].map(([x, z]) => place(x, z)), ...wild(random, 4)]) {
       const home = settle(solids, x, z, 1.4)
       home.y += 3
       this.puffers.push({ ...newSwimmer(home.clone(), between(random, 1.05, 1.35)), home, full: 0, scared: 0 })
@@ -171,7 +172,7 @@ export class Lurkers implements Life {
     const tints = ['#ffe03a', '#ff9f4a', '#9fd0ff', '#ffd98a']
     // Beside the seahorses' stems, along the edge of the kelp, and by the arch.
     const near = [[7, -5], [-24, -2], [-9, 9], [9, 36], [-29, 6]]
-    for (const [i, [x, z]] of [...near, ...wild(random, 5)].entries()) {
+    for (const [i, [x, z]] of [...near.map(([x, z]) => place(x, z)), ...wild(random, 5)].entries()) {
       const posts = Array.from({ length: 4 }, (_, n) => {
         const post = settle(solids, x + Math.cos(n * 1.7) * n * 2.2, z + Math.sin(n * 1.7) * n * 2.2, 0.8)
         post.y += between(random, 2.1, 2.9)

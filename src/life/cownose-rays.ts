@@ -1,5 +1,6 @@
 import { Vector3, type Scene } from 'three'
 import { floorAt } from '@/ground'
+import { placed } from '@/layout'
 import { Cruiser, clearOf, ease, headingTo, loopOf, type Gait, type Patrol } from '@/life/cruiser'
 import { facing, Herd, living, type Around, type Life } from '@/life/kit'
 import { COWNOSE_MOTION, cownoseShape } from '@/life/ray-shapes'
@@ -41,7 +42,7 @@ export class CownoseRays implements Life {
       [18, -9, -8], [24, -10, 20], [14, -10, 66], [-20, -10, 78], [-60, -10, 58], [-46, -11, 4], [-44, -11, -44],
       [-18, -10, -62], [22, -10, -58],
     ])
-    const [from, to] = [new Vector3(19, -9.5, -40), this.#journey.points[0]]
+    const [from, to] = [new Vector3(...placed([19, -9.5, -40])), this.#journey.points[0]]
     this.#guide = new Cruiser(GUIDE, from, headingTo(from, to))
     const { yaw } = this.#guide
     for (let i = 0; i < MARKS; i++) {

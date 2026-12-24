@@ -1,6 +1,7 @@
 import { Vector3, type BufferGeometry, type Scene } from 'three'
 import { sheet } from '@/coral'
 import { floorAt } from '@/ground'
+import { place } from '@/layout'
 import { ball, curve, join, paint } from '@/life/anatomy'
 import { between, ease, settle, smooth, View, wild } from '@/life/homes'
 import { facing, Herd, living, type Around, type Life } from '@/life/kit'
@@ -69,7 +70,7 @@ export class Eels implements Life {
 
   constructor(scene: Scene, random: () => number, solids: Solids) {
     const near = [[-3, 9], [18, 38], [-19, -30]]
-    for (const [x, z] of [...near, ...wild(random, 4)]) {
+    for (const [x, z] of [...near.map(([x, z]) => place(x, z)), ...wild(random, 4)]) {
       const middle = settle(solids, x, z, 1.5)
       const eels: Eel[] = []
       const count = 27 + Math.floor(random() * 12)

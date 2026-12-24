@@ -1,5 +1,6 @@
 import { Color, SphereGeometry, Vector3, type BufferGeometry, type Scene } from 'three'
 import { floorAt } from '@/ground'
+import { place } from '@/layout'
 import { ball, join, paint } from '@/life/anatomy'
 import { rod } from '@/coral-shapes'
 import { between, ease, settle, swing, View, wild } from '@/life/homes'
@@ -80,7 +81,7 @@ export class Crabs implements Life {
 
   constructor(scene: Scene, random: () => number, solids: Solids) {
     const near = [[-5, -11], [7, 10], [-7, 24], [10, 40], [19, -16], [-18, 9]]
-    for (const [x, z] of [...near, ...wild(random, 9)]) {
+    for (const [x, z] of [...near.map(([x, z]) => place(x, z)), ...wild(random, 9)]) {
       const home = settle(solids, x, z, 0.9)
       this.crabs.push({
         at: home.clone(), home, yaw: random() * 6.283, size: between(random, 0.8, 1.2), phase: random() * 6,

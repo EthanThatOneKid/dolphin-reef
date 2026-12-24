@@ -1,6 +1,6 @@
 import { BufferAttribute, Color, Mesh, MeshStandardMaterial, PlaneGeometry, Vector3 } from 'three'
 
-/** seeded gives the same "random" numbers every time, so the reef is always the same reef. */
+/** seeded gives the same "random" numbers for the same seed, so a seed is always the same reef. */
 export function seeded(seed: number): () => number {
   return () => {
     seed = seed + 0x6d2b79f5 | 0
@@ -25,14 +25,31 @@ export function noise(x: number, z: number) {
   return near * (1 - v) + far * v
 }
 
-// Hills that break the surface: x, z, height above the sea bed, width.
-export const ISLANDS = [[-95, 95, 42, 30], [120, 60, 39, 25], [70, -125, 44, 32], [-125, -70, 38, 24]] as const
+/** Island is a hill that breaks the surface. The height is measured from the sea bed. */
+export type Island = readonly [x: number, z: number, height: number, width: number]
 /** CITY is the middle of the domed city. */
 export const CITY = new Vector3(48, 0, 62)
 
+/** Land is what makes one sea bed differ from another: which part of the endless noise it is cut from, and what stands on it. */
+export type Land = { east: number; south: number; islands: readonly Island[]; city: readonly [x: number, z: number] }
+
+/** CLASSIC_LAND is the first reef's. */
+export const CLASSIC_LAND: Land = {
+  east: 0, south: 0, islands: [[-95, 95, 42, 30], [120, 60, 39, 25], [70, -125, 44, 32], [-125, -70, 38, 24]], city: [48, 62],
+}
+export let { islands: ISLANDS } = CLASSIC_LAND
+let { east, south } = CLASSIC_LAND
+
+/** shapeLand sets the sea bed that floorAt describes. */
+export function shapeLand(land: Land): void {
+  ({ east, south, islands: ISLANDS } = land)
+  CITY.set(land.city[0], 0, land.city[1])
+}
+
 /** floorAt is the height of the ground. The water's surface is 0. */
 export function floorAt(x: number, z: number): number {
-  let y = -24 + noise(x * 0.017 + 9, z * 0.017) * 13 + noise(x * 0.06, z * 0.06 + 4) * 3.4 + noise(x * 0.21, z * 0.21) * 0.8 - 8
+  let y = noise(x * 0.017 + 9 + east, z * 0.017 + south) * 13 - 32
+  y += noise(x * 0.06 + east, z * 0.06 + 4 + south) * 3.4 + noise(x * 0.21, z * 0.21) * 0.8
   // A shallow garden to start in.
   y += 7 * Math.exp(-(x * x + (z - 6) ** 2) / 1400)
   for (const [ix, iz, height, width] of ISLANDS) y += height * Math.exp(-((x - ix) ** 2 + (z - iz) ** 2) / (width * width))
