@@ -1,11 +1,11 @@
 <p align="center">
-  <a href="https://ethanthatonekid.github.io/dolphin-reef/"><img src="docs/cover.jpg" alt="Iridelphin: dolphins leaping through a green hoop above a bright blue sea" /></a>
+  <a href="https://iridelphin.etok.me/"><img src="docs/cover.jpg" alt="Iridelphin: dolphins leaping through a green hoop above a bright blue sea" /></a>
 </p>
 
 <h3 align="center">A Frutiger Aero ocean, and you are the dolphin.</h3>
 
 <p align="center">
-  <b><a href="https://ethanthatonekid.github.io/dolphin-reef/">▶ Play it now, in your browser</a></b><br />
+  <b><a href="https://iridelphin.etok.me/">▶ Play it now, in your browser</a></b><br />
   Free. Nothing to install. Phones, tablets and computers.
 </p>
 
@@ -52,8 +52,8 @@ picture and your best score.
 
 Every world grows from a seed: its islands, city, reefs, hoops, pearls and where everyone lives. Your
 first visit makes one up and puts it in the address, so sharing the link shares the world. Any number
-or word works, such as [`?seed=dolphin`](https://ethanthatonekid.github.io/dolphin-reef/?seed=dolphin).
-The first reef of all is [`?seed=2007`](https://ethanthatonekid.github.io/dolphin-reef/?seed=2007).
+or word works, such as [`?seed=dolphin`](https://iridelphin.etok.me/?seed=dolphin).
+The first reef of all is [`?seed=2007`](https://iridelphin.etok.me/?seed=2007).
 
 Each world keeps its own album, pearls, points and the place you left off, in your browser. When you
 come back, resume one from the list or start a new one. **Worlds** in the bar takes you to the list,
@@ -98,11 +98,11 @@ Other keys: **E** sonar, **V** watch, **B** album, **C** make this way of holdin
 npm ci && npm run check && npm test && npm run build
 ```
 
-**Developer mode:** press the backquote key, or add [`?dev`](https://ethanthatonekid.github.io/dolphin-reef/?dev)
+**Developer mode:** press the backquote key, or add [`?dev`](https://iridelphin.etok.me/?dev)
 to the address. The panel shows what the dolphin is doing and changes the numbers behind the physics, tricks,
 steering and camera as you play. They are kept in your browser. *Copy my changes* gives them as JSON, to put
 in `src/tuning.ts`.
 
-`npm run dev` starts a local server. Built with [three.js](https://threejs.org/) and Vite. Tilt
+`npm run dev` starts a local server. `npm run build && npx wrangler deploy` puts the game online. Built with [three.js](https://threejs.org/) and Vite. Tilt
 reading comes from [tilt-scope](https://github.com/EthanThatOneKid/tilt-scope). Animals live in
 `src/life`, the album in `src/album`, and `src/layout.ts` lays out the world of a seed. Owner: @EthanThatOneKid.

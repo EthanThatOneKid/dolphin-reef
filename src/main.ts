@@ -32,6 +32,7 @@ const find = <T extends HTMLElement>(id: string) => document.getElementById(id) 
 // --- Which world -------------------------------------------------------------
 
 const worlds = new Worlds(shelf())
+worlds.receive(location.hash)
 /** The address says which world to show. Without it, carry on with the last one, or make a new one. */
 const seed = tidySeed(new URLSearchParams(location.search).get('seed')) ?? worlds.list[0]?.[0] ?? worlds.unused()
 const saved = worlds.load(seed)
@@ -41,6 +42,7 @@ layOut(seedNumber(seed))
 /** addressOf is this page with another world, or without one. */
 function addressOf(seed?: string) {
   const address = new URL(location.href)
+  address.hash = ''
   if (seed === undefined) address.searchParams.delete('seed')
   else address.searchParams.set('seed', seed)
   return address

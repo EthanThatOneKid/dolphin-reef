@@ -81,4 +81,21 @@ describe('Worlds', () => {
     blocked.save('1', progress())
     expect(blocked.list).toHaveLength(1)
   })
+
+  it('receives saves from the old address, without losing any that are here', () => {
+    const worlds = JSON.stringify({ 1: progress({ found: ['octopus'], tricks: { Backflip: 90 }, points: 5 }), 2: progress() })
+    const hash = `#saves=${encodeURIComponent(JSON.stringify({ worlds, album: '["manta-ray"]' }))}`
+    const here = new Worlds(newShelf())
+    here.save('1', progress({ found: ['turtle'], tricks: { Backflip: 100 }, points: 9, played: 7 }))
+    here.receive(hash)
+    expect(here.list.map(([seed]) => seed).sort()).toEqual(['1', '2', '2007'])
+    expect(here.load('1')).toMatchObject({ found: ['turtle', 'octopus'], tricks: { Backflip: 100 }, points: 9, played: 7 })
+    expect(here.load('2007')?.found).toEqual(['manta-ray'])
+  })
+
+  it('ignores anything else after the #', () => {
+    const worlds = new Worlds(newShelf())
+    for (const hash of ['', '#', '#top', '#saves=', '#saves=%7B', '#saves=null', '#saves=%7B%22worlds%22%3A3%7D']) worlds.receive(hash)
+    expect(worlds.list).toEqual([])
+  })
 })
