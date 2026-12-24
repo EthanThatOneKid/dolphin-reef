@@ -6,7 +6,7 @@ import {
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { corals, grass, PLANT_RANGE } from '@/coral'
 import { CITY, floorAt, ISLANDS, newTerrain, noise } from '@/ground'
-import type { HoopSpot } from '@/hoops'
+import { isOpen, type HoopSpot } from '@/hoops'
 import type { Solid, Solids } from '@/solids'
 import { newGlass, sea, type Pearl } from '@/water'
 
@@ -155,8 +155,9 @@ export class World {
       this.#float(scene, balloon(this.#kit, stripe), x, y, z)
     }
     this.#arches(scene, random, solids)
-    this.#layPearls(random)
-    this.#hangHoops(random)
+    // Last, so that they can keep clear of everything solid.
+    this.#layPearls(random, solids)
+    this.#hangHoops(random, solids)
   }
 
   #float(scene: Scene, group: Group, x: number, y: number, z: number, shell?: Solid) {
@@ -230,7 +231,7 @@ export class World {
   }
 
   /** Pearls lie along curves. Every third one arcs through the air. */
-  #layPearls(random: () => number) {
+  #layPearls(random: () => number, solids: Solids) {
     const starts = [[0, 0, 0], [-14, 34, -0.7], [22, 24, 0.6]]
     for (let trail = 0; trail < 12; trail++) {
       const [angle, away] = [trail * 2.4, 40 + trail * 11]
@@ -241,11 +242,15 @@ export class World {
       for (let i = 0; i < 5; i++) {
         const ground = floorAt(x, z)
         const deep = Math.min(-2.5, Math.max(ground + 2.6, -8 + Math.sin(i * 0.9 + trail) * 2.2))
-        const y = leap && ground < -5 ? [-1.8, 1.6, 2.8, 1.6, -1.8][i] : deep
+        let y = leap && ground < -5 ? [-1.8, 1.6, 2.8, 1.6, -1.8][i] : deep
+        // A hoop round the top of each arc, and round the middle of some of the trails below.
+        const hooped = i === 2 && ground < -7 && (leap || trail % 3 === 0 && trail > 0)
+        // Go over whatever is in the way, such as the glass dome of the city.
+        while (y < -2 && !(hooped ? isOpen({ x, y, z, yaw: heading }, solids) : !solids.push({ x, y, z }, 1))) y += 0.25
         // Skip the few that would land on a beach.
         if (ground < -4) this.pearls.push({ x, y, z, taken: false })
-        // A hoop round the top of each arc, and round the middle of some of the trails below.
-        if (i === 2 && ground < -7 && (leap || trail % 3 === 0 && trail > 0)) this.hoops.push({ x, y: leap ? 3.1 : y, z, yaw: heading })
+        const hoop = { x, y: leap ? 3.1 : y, z, yaw: heading }
+        if (hooped && isOpen(hoop, solids)) this.hoops.push(hoop)
         heading += curl
         x += Math.sin(heading) * (leap ? 2.9 : 4.5)
         z += Math.cos(heading) * (leap ? 2.9 : 4.5)
@@ -254,14 +259,15 @@ export class World {
   }
 
   /** More hoops over open water. The gold ones hang too high for a leap without momentum. */
-  #hangHoops(random: () => number) {
+  #hangHoops(random: () => number, solids: Solids) {
     for (let i = 0; i < 12; i++) {
       const [angle, away] = [i * 2.4 + 0.7, 28 + i * 12]
       const [x, z] = [Math.cos(angle) * away, Math.sin(angle) * away]
       // Leave room to dive back in on both sides.
       const yaw = random() * 6.283
       const clear = [-9, 0, 9].every((step) => floorAt(x + Math.sin(yaw) * step, z + Math.cos(yaw) * step) < -7)
-      if (clear) this.hoops.push({ x, y: i % 3 === 2 ? 10.5 : 3.4, z, yaw })
+      const hoop = { x, y: i % 3 === 2 ? 10.5 : 3.4, z, yaw }
+      if (clear && isOpen(hoop, solids)) this.hoops.push(hoop)
     }
   }
 

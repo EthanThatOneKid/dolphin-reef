@@ -186,6 +186,8 @@ export function newSurface() {
   const surface = new Mesh(geometry, material)
   surface.frustumCulled = false
   surface.renderOrder = 1
+  // From below, the glow of the hoops is drawn over it. From above, it still has to hide what is under water.
+  surface.onBeforeRender = () => { material.depthWrite = sea.under.value < 0.5 }
   return surface
 }
 
