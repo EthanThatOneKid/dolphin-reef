@@ -30,6 +30,18 @@ export class Portraits {
     this.#studio.add(key, new HemisphereLight('#ffffff', '#8fd0ea', 1.8))
   }
 
+  /**
+   * prepare gets the shaders for these creatures ready. A picture needs its own, and compiling one at the moment a
+   * creature is found would stop the game.
+   */
+  async prepare(models: readonly InstancedMesh[]) {
+    const renderer = this.#renderer
+    renderer.setRenderTarget(this.#film)
+    const compiled = models.map((model) => renderer.compileAsync(model, this.#camera, this.#studio))
+    renderer.setRenderTarget(null)
+    await Promise.all(compiled)
+  }
+
   /** take returns a picture of a creature on a clear background. */
   take({ id, above, pose = [0, 0, 0, 0] }: Creature, model: InstancedMesh): HTMLCanvasElement {
     const ready = this.#pictures.get(id)

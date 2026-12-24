@@ -4,7 +4,7 @@ import {
   type InstancedMesh, type Material, type Scene,
 } from 'three'
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
-import { corals, grass, PLANT_RANGE } from '@/coral'
+import { corals, grass, showPlants } from '@/coral'
 import { CITY, floorAt, ISLANDS, newTerrain, noise } from '@/ground'
 import { isOpen, type HoopSpot } from '@/hoops'
 import { bubbles, place } from '@/layout'
@@ -275,10 +275,7 @@ export class World {
   }
 
   update(viewer: Vector3, dt: number) {
-    for (const mesh of this.#plants) {
-      const { center, radius } = mesh.boundingSphere!
-      mesh.visible = center.distanceTo(viewer) - radius < PLANT_RANGE
-    }
+    showPlants(this.#plants, viewer)
     for (const rotor of this.#kit.spinners) rotor.rotation.z -= dt * 1.4
     this.#floating.forEach(({ group, y, shell }, i) => {
       group.position.y = y + Math.sin(sea.time.value * 0.5 + i * 1.7) * 0.6

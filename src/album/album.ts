@@ -20,6 +20,11 @@ export class Album {
     for (const id of found) if (CREATURES.has(id)) this.found.add(id)
   }
 
+  /** missing is the meshes of the creatures that have not been met yet. */
+  get missing(): InstancedMesh[] {
+    return this.#species.filter(({ name }) => !this.found.has(name))
+  }
+
   /** model is the mesh that draws a creature. */
   model(id: string): InstancedMesh | undefined {
     return this.#species.find(({ name }) => name === id)

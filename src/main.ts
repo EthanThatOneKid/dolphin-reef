@@ -11,7 +11,7 @@ import { Portraits } from '@/album/portraits'
 import { Dolphin } from '@/dolphin'
 import { Fish } from '@/fish'
 import { Flare } from '@/flare'
-import { floorAt, seeded } from '@/ground'
+import { chartFloor, floorAt, seeded } from '@/ground'
 import { Hoops } from '@/hoops'
 import { layOut } from '@/layout'
 import { census, type Around } from '@/life/kit'
@@ -77,6 +77,8 @@ const world = new World(scene, random, solids)
 const hoops = new Hoops(scene, world.hoops, solids)
 const fish = new Fish(scene, random, floorAt)
 const life = newLife(scene, random, solids, () => sound.gull())
+// Everything has its place now.
+chartFloor()
 const bubbles = new Bubbles(world.pearls)
 const player = new Dolphin()
 const pod = [{ dolphin: new Dolphin(), delay: 0.16, side: 2.5 }, { dolphin: new Dolphin(), delay: 0.32, side: -2.7 }]
@@ -87,7 +89,8 @@ scene.add(newSurface(), new Shafts().mesh, bubbles.mesh, player.mesh, flare.grou
 const album = new Album(scene, saved?.found)
 /** The best score of each trick landed in this world. */
 const best = new Map(Object.entries(saved?.tricks ?? {}))
-const book = new Book(album, new Portraits(renderer, scene.environment), best)
+const portraits = new Portraits(renderer, scene.environment)
+const book = new Book(album, portraits, best)
 const sensors = new Sensors()
 const sound = new Sound()
 const sonar = new Sonar(album, find('marks'))
@@ -665,7 +668,7 @@ function film(dt: number) {
 
 // Prepare for drawing everything while the menu is open. Otherwise the game stops for a moment whenever something
 // comes into view for the first time.
-void renderer.compileAsync(scene, camera)
+void renderer.compileAsync(scene, camera).then(() => portraits.prepare(album.missing))
 
 let last = performance.now()
 renderer.setAnimationLoop((now) => {

@@ -7,6 +7,7 @@ import {
 } from '@/coral-shapes'
 import { barrel, bubbles, elkhorn, lettuce, organ, shelves, whips } from '@/coral-variants'
 import { CITY, floorAt, seeded } from '@/ground'
+import { simpler } from '@/lod'
 import type { Solids } from '@/solids'
 import { sea } from '@/water'
 
@@ -31,11 +32,14 @@ function swaying(material: MeshStandardMaterial, amount: number) {
 type Plant = { matrix: Matrix4; color: Color }
 
 const REGION = 48
+/** Regions further off than this are drawn with fewer triangles. */
+const PLAIN = 32
 /** Past this the water hides plants almost completely. */
 export const PLANT_RANGE = 105
 
 /** plant draws many copies of one shape, split into regions so that only those in view cost anything. */
 function plant(scene: Scene, geometry: BufferGeometry, material: Material, plants: readonly Plant[]): InstancedMesh[] {
+  const far = simpler(geometry, 0.3)
   const regions = new Map<string, Plant[]>()
   for (const item of plants) {
     const [x, z] = [item.matrix.elements[12], item.matrix.elements[14]].map((value) => Math.floor(value / REGION))
@@ -49,9 +53,24 @@ function plant(scene: Scene, geometry: BufferGeometry, material: Material, plant
       mesh.setColorAt(i, color)
     })
     mesh.computeBoundingSphere()
+    shapes.set(mesh, { near: geometry, far })
     scene.add(mesh)
     return mesh
   })
+}
+
+/** The full and the simpler shape of every region. */
+const shapes = new WeakMap<InstancedMesh, { near: BufferGeometry; far: BufferGeometry }>()
+
+/** showPlants hides the regions that are out of sight, and draws the ones a long way off with fewer triangles. */
+export function showPlants(regions: readonly InstancedMesh[], viewer: Vector3) {
+  for (const mesh of regions) {
+    const { center, radius } = mesh.boundingSphere!
+    const away = center.distanceTo(viewer) - radius
+    mesh.visible = away < PLANT_RANGE
+    const { near, far } = shapes.get(mesh)!
+    mesh.geometry = away > PLAIN ? far : near
+  }
 }
 
 const GEL_COLORS = ['#ff2f92', '#ff6b1a', '#ffb400', '#a02bff', '#19c9ff', '#7be000', '#ff4f6d', '#ff86d0']
