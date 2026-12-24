@@ -1,34 +1,23 @@
 import { InstancedMesh, Vector3, type PerspectiveCamera, type Scene } from 'three'
 import { CREATURES, PAGES, type Creature, type Page } from '@/album/creatures'
 
-/** The part of localStorage the album uses. */
-export type Shelf = Pick<Storage, 'getItem' | 'setItem'>
-
-const KEY = 'dolphin-reef album'
 /** Looks at this many species in each frame. All of them get their turn about twice a second. */
 const EACH_FRAME = 2
 
-/** Album remembers which creatures have been met, also after the page is closed. */
+/** Album remembers which creatures have been met in this world. */
 export class Album {
   found = new Set<string>()
   /** onFind is called for each new creature, with its page if that is now complete. */
   onFind?: (creature: Creature, finished?: Page) => void
-  #shelf: Shelf | undefined
   #species: InstancedMesh[]
   #next = 0
   /** Something has to be in view twice running, so nothing counts at a glance. */
   #glimpsed = new Set<InstancedMesh>()
 
-  constructor(scene: Scene, shelf?: Shelf) {
-    this.#shelf = shelf
+  constructor(scene: Scene, found: Iterable<string> = []) {
     this.#species = scene.children.filter((child): child is InstancedMesh =>
       child instanceof InstancedMesh && CREATURES.has(child.name))
-    try {
-      const saved: unknown = JSON.parse(shelf?.getItem(KEY) ?? '[]')
-      if (Array.isArray(saved)) for (const id of saved) if (CREATURES.has(id)) this.found.add(id)
-    } catch {
-      // Storage can be blocked, or hold something odd. Start afresh.
-    }
+    for (const id of found) if (CREATURES.has(id)) this.found.add(id)
   }
 
   /** model is the mesh that draws a creature. */
@@ -67,11 +56,6 @@ export class Album {
 
   #find(creature: Creature) {
     this.found.add(creature.id)
-    try {
-      this.#shelf?.setItem(KEY, JSON.stringify([...this.found]))
-    } catch {
-      // It still counts until the page is closed.
-    }
     const page = PAGES.find(({ creatures }) => creatures.includes(creature))!
     this.onFind?.(creature, page.creatures.every(({ id }) => this.found.has(id)) ? page : undefined)
   }

@@ -1,5 +1,6 @@
 import { Color, MathUtils, Quaternion, Vector3, type BufferGeometry, type Scene } from 'three'
 import { floorAt } from '@/ground'
+import { place } from '@/layout'
 import { ammonite, cuttlefish, nautilus, orthocone } from '@/life/cephalopod-shapes'
 import { facing, Herd, living, type Around, type Life } from '@/life/kit'
 import type { Solids } from '@/solids'
@@ -77,7 +78,8 @@ export class Cephalopods implements Life {
     const ammonites: Kind = { herd: coiled, size: 1.15, rate: 3.6, push: 2.1, roam: 9, above: 5 }
     const nautiluses: Kind = { herd: round, size: 1.25, rate: 2.6, push: 1.5, roam: 7, above: 3 }
     const orthocones: Kind = { herd: straight, size: 1.5, rate: 2.2, push: 2.6, roam: 16, above: 3.5 }
-    const settle = (kind: Kind, x: number, z: number, count: number) => {
+    const settle = (kind: Kind, nearX: number, nearZ: number, count: number) => {
+      const [x, z] = place(nearX, nearZ, kind.above + 4, 5)
       const home = new Vector3(x, 0, z)
       for (let i = 0; i < count; i++) {
         const away = count > 1 ? 2.2 + random() * 3.2 : 0
@@ -95,7 +97,7 @@ export class Cephalopods implements Life {
     settle(ammonites, -66, 22, 8)
     for (const [x, z] of [[24, -46], [-24, 62], [88, -20]]) settle(nautiluses, x, z, 1)
     for (const [x, z] of [[36, 12], [-50, -78]]) settle(orthocones, x, z, 1)
-    for (const [x, z] of [[-9, -12], [-11, -10], [14, 40], [-52, 70]]) {
+    for (const [x, z] of [[-9, -12], [-11, -10], [14, 40], [-52, 70]].map(([x, z]) => place(x, z))) {
       const home = new Vector3(x, floorAt(x, z) + 1.9, z)
       this.#cuttles.push({
         home, at: home.clone(), velocity: new Vector3(), goal: home.clone(), yaw: random() * 6.283, size: 1.1 + random() * 0.4,

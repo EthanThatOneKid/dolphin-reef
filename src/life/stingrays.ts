@@ -1,4 +1,5 @@
 import { Quaternion, Vector3, type Scene } from 'three'
+import { place } from '@/layout'
 import { ease, sandAt, toward } from '@/life/cruiser'
 import { Herd, living, type Around, type Life } from '@/life/kit'
 import { STING_MOTION, stingShape } from '@/life/ray-shapes'
@@ -50,10 +51,11 @@ export class Stingrays implements Life {
 
   constructor(scene: Scene, random: () => number, solids: Solids) {
     this.#rays = HOMES.map(([hx, hz]): Sting => {
-      let [x, z] = [hx as number, hz as number]
+      const [nearX, nearZ] = place(hx, hz, 7)
+      let [x, z] = [nearX, nearZ]
       for (let i = 0; i < 40 && !suits(x, z, solids); i++) {
-        x = hx + (random() - 0.5) * (6 + i * 0.6)
-        z = hz + (random() - 0.5) * (6 + i * 0.6)
+        x = nearX + (random() - 0.5) * (6 + i * 0.6)
+        z = nearZ + (random() - 0.5) * (6 + i * 0.6)
       }
       const at = new Vector3(x, sandAt(x, z) + BURIED, z)
       return {

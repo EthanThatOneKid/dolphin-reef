@@ -4,6 +4,7 @@ import {
 } from 'three'
 import { rod, sheet } from '@/coral-shapes'
 import { floorAt } from '@/ground'
+import { place } from '@/layout'
 import { join, paint } from '@/life/anatomy'
 import { between, ease } from '@/life/homes'
 import { living, type Around, type Life } from '@/life/kit'
@@ -142,7 +143,8 @@ export class Kelp implements Life {
   constructor(scene: Scene, random: () => number, solids: Solids) {
     const material = living(SWAY, { roughness: 0.35, emissive: '#8fb020', emissiveIntensity: 0.35 })
     this.#wire(material)
-    for (const { x, z, wide, deep, plants } of FORESTS) {
+    for (const { x: nearX, z: nearZ, wide, deep, plants } of FORESTS) {
+      const [x, z] = place(nearX, nearZ, 9.5, 7)
       const feet: Vector3[] = []
       for (let tries = 0; feet.length < plants && tries < 600; tries++) {
         const [angle, away] = [random() * 6.283, Math.sqrt(random())]

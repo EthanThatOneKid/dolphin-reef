@@ -12,6 +12,7 @@ import { Fish } from '@/fish'
 import { Flare } from '@/flare'
 import { floorAt, seeded } from '@/ground'
 import { Hoops } from '@/hoops'
+import { layOut } from '@/layout'
 import type { Around } from '@/life/kit'
 import { newLife } from '@/life/all'
 import { screenAngle, Sensors } from '@/sensors'
@@ -21,8 +22,25 @@ import { boost, leanOnScreen, newSwimmer, steerFromTilt, swim, type Steering, ty
 import { tuning } from '@/tuning'
 import { Bubbles, installWater, newBackdrop, newSurface, sea, Shafts, SUN } from '@/water'
 import { World } from '@/world'
+import { seedNumber, tidySeed, Worlds, type Save } from '@/worlds'
 
 const find = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
+
+// --- Which world -------------------------------------------------------------
+
+const worlds = new Worlds(shelf())
+/** The address says which world to show. Without it, carry on with the last one, or make a new one. */
+const seed = tidySeed(new URLSearchParams(location.search).get('seed')) ?? worlds.list[0]?.[0] ?? worlds.unused()
+const saved = worlds.load(seed)
+history.replaceState(null, '', addressOf(seed))
+layOut(seedNumber(seed))
+
+/** addressOf is this page with another world. */
+function addressOf(seed: string) {
+  const address = new URL(location.href)
+  address.searchParams.set('seed', seed)
+  return address
+}
 
 const canvas = find<HTMLCanvasElement>('sea')
 const fog = installWater()
@@ -47,7 +65,7 @@ const sun = new DirectionalLight('#fff6dc', 2.6)
 sun.position.copy(SUN)
 scene.add(backdrop, sun, new HemisphereLight(new Color('#fbffff'), new Color('#4fa3c4'), 1.9))
 
-const random = seeded(2007)
+const random = seeded(seedNumber(seed))
 const solids = new Solids()
 const world = new World(scene, random, solids)
 const hoops = new Hoops(scene, world.hoops, solids)
@@ -60,13 +78,13 @@ pod.forEach(({ dolphin }, i) => dolphin.mesh.scale.setScalar(i ? 0.72 : 0.88))
 const flare = new Flare()
 scene.add(newSurface(), new Shafts().mesh, bubbles.mesh, player.mesh, flare.group, ...pod.map(({ dolphin }) => dolphin.mesh))
 
-const album = new Album(scene, shelf())
+const album = new Album(scene, saved?.found)
 const book = new Book(album, new Portraits(renderer, scene.environment))
 const sensors = new Sensors()
 const sound = new Sound()
-const swimmer = newSwimmer()
+const swimmer = { ...newSwimmer(), ...saved?.at }
 
-/** shelf is where the album is kept. Just asking for it can fail when storage is blocked. */
+/** shelf is where the worlds are saved. Just asking for it can fail when storage is blocked. */
 function shelf() {
   try {
     return localStorage
@@ -185,6 +203,12 @@ function openBook() {
   book.show()
 }
 
+/** switchWorld goes back to the list of worlds. */
+function switchWorld() {
+  keep()
+  location.reload()
+}
+
 function toggleSound() {
   sound.toggle()
   find('sound').setAttribute('aria-pressed', String(sound.on))
@@ -201,7 +225,9 @@ async function toggleFullScreen() {
   }
 }
 
-for (const [id, action] of [['book', openBook], ['center', recenter], ['sound', toggleSound], ['full', toggleFullScreen]] as const) {
+for (const [id, action] of [
+  ['book', openBook], ['switch', switchWorld], ['center', recenter], ['sound', toggleSound], ['full', toggleFullScreen],
+] as const) {
   find(id).addEventListener('click', () => {
     void action()
     // Give Space back to sprinting.
@@ -211,6 +237,9 @@ for (const [id, action] of [['book', openBook], ['center', recenter], ['sound', 
 
 find('dive').addEventListener('click', () => {
   started = true
+  // It swims about by itself behind the menu.
+  Object.assign(swimmer, saved?.at)
+  keep()
   pointer.travel = 0
   sound.start()
   sound.call()
@@ -219,8 +248,27 @@ find('dive').addEventListener('click', () => {
   levelLean = undefined
   find('intro').hidden = true
   find('hud').hidden = false
-  say('Follow the pearls')
+  say(saved ? `Welcome back to world ${seed}` : 'Follow the pearls')
 })
+
+/** describe sums up a save in a few words. */
+function describe({ found, pearls, points }: Save) {
+  const pearl = pearls.length === 1 ? 'pearl' : 'pearls'
+  return `${found.length}/${CREATURES.size} creatures · ${pearls.length} ${pearl} · ${points.toLocaleString('en')} points`
+}
+
+if (saved) find('dive').textContent = `Resume world ${seed}`
+find('worlds').hidden = worlds.list.length === 0
+for (const [name, save] of worlds.list) {
+  const [row, title, sum] = ['button', 'b', 'span'].map((tag) => document.createElement(tag))
+  title.textContent = `World ${name}`
+  sum.textContent = describe(save)
+  row.append(title, sum)
+  if (name === seed) row.ariaCurrent = 'true'
+  row.addEventListener('click', () => name === seed ? find('dive').click() : location.assign(addressOf(name)))
+  find('worlds').querySelector('.list')!.append(row)
+}
+find('fresh').addEventListener('click', () => location.assign(addressOf(worlds.unused())))
 
 // --- Display ---------------------------------------------------------------
 
@@ -296,11 +344,35 @@ const wake: Mark[] = []
 let [points, found, streak, streakUntil, effort, threaded, lift] = [0, 0, 0, 0, 0, 0, 0]
 let lowAir = false
 let justBackflips = 0
-const tricksDone = new Set<string>()
+const tricksDone = new Set(saved?.tricks)
+if (saved) {
+  points = saved.points
+  for (const i of saved.pearls) if (world.pearls[i]) world.pearls[i].taken = true
+  found = world.pearls.filter(({ taken }) => taken).length
+}
+
+/** The last good place to come back to. */
+let resting = saved?.at
+
+/** keep saves this world. It does nothing until the player has started, so just looking leaves no trace. */
+function keep() {
+  if (!started) return
+  const { x, y, z, yaw } = swimmer
+  // Always come back in open water, not halfway through a leap.
+  if (!swimmer.airborne && !swimmer.loop && y < -1.5) resting = { x, y, z, yaw }
+  worlds.save(seed, {
+    found: [...album.found], tricks: [...tricksDone], points, at: resting, played: Date.now(),
+    pearls: world.pearls.flatMap(({ taken }, i) => taken ? [i] : []),
+  })
+}
+setInterval(keep, 4000)
+addEventListener('pagehide', keep)
+document.addEventListener('visibilitychange', () => document.hidden && keep())
+
 let cardUntil = 0
 const at = new Vector3(swimmer.x, swimmer.y, swimmer.z)
 const was = at.clone()
-const eye = new Vector3(0, -5.2, -38)
+const eye = new Vector3(at.x - Math.sin(swimmer.yaw) * 8, at.y + 1.8, at.z - Math.cos(swimmer.yaw) * 8)
 const look = new Vector3()
 const ahead = new Vector3()
 const wanted = new Vector3()

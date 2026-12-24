@@ -1,6 +1,6 @@
 import { InstancedMesh, PerspectiveCamera, Scene, Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
-import { Album, type Shelf } from '@/album/album'
+import { Album } from '@/album/album'
 import { CREATURES, PAGES } from '@/album/creatures'
 import { Fish } from '@/fish'
 import { floorAt, seeded } from '@/ground'
@@ -14,12 +14,6 @@ function reef() {
   return scene
 }
 
-/** shelf is storage that lasts as long as the test. */
-function shelf(): Shelf {
-  const kept = new Map<string, string>()
-  return { getItem: (key) => kept.get(key) ?? null, setItem: (key, value) => void kept.set(key, value) }
-}
-
 describe('Album', () => {
   it('has one entry for every animal in the reef, and no others', () => {
     const living = new Set(reef().children.map(({ name }) => name).filter(Boolean))
@@ -27,8 +21,8 @@ describe('Album', () => {
     expect(PAGES.flatMap(({ creatures }) => creatures)).toHaveLength(CREATURES.size)
   })
 
-  it('counts a creature once, when it is close and in view, and remembers it', () => {
-    const [scene, kept] = [reef(), shelf()]
+  it('counts a creature once, when it is close and in view', () => {
+    const scene = reef()
     const mesh = scene.children.find(({ name }) => name === 'nautilus') as InstancedMesh
     for (const child of scene.children) if (child instanceof InstancedMesh) child.count = 0
     mesh.count = 1
@@ -36,7 +30,7 @@ describe('Album', () => {
     const matrix = mesh.matrix.clone().makeTranslation(0, -10, 0)
     mesh.setMatrixAt(0, matrix)
     const camera = new PerspectiveCamera(60, 1.7, 0.1, 900)
-    const album = new Album(scene, kept)
+    const album = new Album(scene)
     const met: string[] = []
     album.onFind = ({ id }) => met.push(id)
     const watch = (from: Vector3, toward: Vector3) => {
@@ -51,11 +45,9 @@ describe('Album', () => {
     expect(met).toEqual([])
     watch(new Vector3(0, -10, 6), nautilus)
     expect(met).toEqual(['nautilus'])
-    expect([...new Album(scene, kept).found]).toEqual(['nautilus'])
   })
 
-  it('starts empty when storage holds nonsense', () => {
-    expect(new Album(new Scene(), { getItem: () => '{"a"', setItem() {} }).found.size).toBe(0)
-    expect(new Album(new Scene(), { getItem: () => '["dragon"]', setItem() {} }).found.size).toBe(0)
+  it('starts with what was found before, if there is such a creature', () => {
+    expect([...new Album(new Scene(), ['nautilus', 'dragon']).found]).toEqual(['nautilus'])
   })
 })

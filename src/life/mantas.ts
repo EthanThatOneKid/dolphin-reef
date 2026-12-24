@@ -1,4 +1,5 @@
 import { MathUtils, Vector3, type Scene } from 'three'
+import { place, placed } from '@/layout'
 import { Cruiser, clearOf, ease, headingTo, loopOf, orbit, type Gait, type Patrol } from '@/life/cruiser'
 import { Herd, living, type Around, type Life } from '@/life/kit'
 import { MANTA_MOTION, mantaShape } from '@/life/ray-shapes'
@@ -36,7 +37,7 @@ export class Mantas implements Life {
   #place = new Vector3()
 
   constructor(scene: Scene, random: () => number, solids: Solids) {
-    const { x, z } = STATION
+    const [x, z] = place(STATION.x, STATION.z, 12)
     const [rock] = newRocks(
       scene, [[x, z, 2.6], [x + 3.9, z + 1.4, 1.5], [x - 1.8, z + 3.6, 1.2], [x + 0.8, z - 3.8, 1.1]], random, solids,
     )
@@ -49,11 +50,11 @@ export class Mantas implements Life {
     this.#mantas = [
       start(x + 9, -12, z - 3, Math.PI, { hungry: 9 }),
       start(x - 12, -15, z + 2, 0, { radius: 12.5 }),
-      start(66, -12, 14, 2.6, { journey: loopOf(
+      start(...placed([66, -12, 14]), 2.6, { journey: loopOf(
         [[62, -14, -20], [80, -12, -50], [40, -15, -48], [18, -13, -62], [50, -12, -90], [88, -13, -30], [72, -13, 22]]
       ) }),
       start(
-        -38, -12.5, 90, 0.1,
+        ...placed([-38, -12.5, 90]), 0.1,
         { journey: loopOf([[-40, -13, 100], [10, -13, 96], [30, -14, 120], [-20, -12, 135], [-50, -13, 120]]) },
       ),
     ]

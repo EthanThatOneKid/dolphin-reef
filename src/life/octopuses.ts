@@ -1,4 +1,5 @@
 import { Color, Quaternion, Vector3, type Scene } from 'three'
+import { place } from '@/layout'
 import { ease, headingTo, sandAt, toward } from '@/life/cruiser'
 import { facing, Herd, living, type Around, type Life } from '@/life/kit'
 import { newRocks, topOf, type Rock } from '@/life/rocks'
@@ -49,7 +50,13 @@ export class Octopuses implements Life {
   #turn = new Quaternion()
 
   constructor(scene: Scene, random: () => number, solids: Solids) {
-    const rocks = newRocks(scene, DENS.flat(), random, solids)
+    // Each den moves as one.
+    const spots = DENS.flatMap((den) => {
+      const [[mainX, mainZ]] = den
+      const [toX, toZ] = place(mainX, mainZ, 7, 7)
+      return den.map(([x, z, size]) => [toX + x - mainX, toZ + z - mainZ, size] as const)
+    })
+    const rocks = newRocks(scene, spots, random, solids)
     this.#octopuses = DENS.map((_, i): Octopus => {
       const own = rocks.slice(i * 3, i * 3 + 3)
       const { x, z } = own[0].at

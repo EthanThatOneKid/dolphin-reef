@@ -1,5 +1,6 @@
 import { Euler, MathUtils, Quaternion, Vector3 } from 'three'
 import { floorAt } from '@/ground'
+import { placed } from '@/layout'
 import type { Around } from '@/life/kit'
 
 const { clamp } = MathUtils
@@ -251,6 +252,6 @@ export class Patrol {
   }
 }
 
-/** loopOf makes a patrol from places written as x, y, z. */
+/** loopOf makes a patrol from places written as x, y, z, moved to suit this world. */
 export const loopOf = (places: readonly (readonly [number, number, number])[], near?: number) =>
-  new Patrol(places.map(([x, y, z]) => new Vector3(x, y, z)), near)
+  new Patrol(places.map((spot) => new Vector3(...placed(spot))), near)

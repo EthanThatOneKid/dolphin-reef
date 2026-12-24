@@ -1,0 +1,119 @@
+import { CLASSIC } from '@/layout'
+
+/** The part of localStorage the saves use. */
+export type Shelf = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
+
+/** Save is how far the player got in one world. */
+export type Save = {
+  /** Creatures and tricks by name, and pearls by their number. */
+  found: string[]; tricks: string[]; pearls: number[]
+  points: number
+  at?: { x: number; y: number; z: number; yaw: number }
+  /** When it was last played, in milliseconds. */
+  played: number
+}
+
+const KEY = 'dolphin-reef worlds'
+/** Where the album was kept when there was only one world. */
+const OLD_ALBUM = 'dolphin-reef album'
+const LONGEST = 24
+
+/** tidySeed turns what is written in the address into a seed, or undefined if there is nothing usable. */
+export function tidySeed(text: string | null): string | undefined {
+  const seed = text?.trim().slice(0, LONGEST)
+  if (!seed) return undefined
+  // 007 and 7 are the same world.
+  return /^\d{1,9}$/.test(seed) ? String(Number(seed)) : seed
+}
+
+/** seedNumber is the number a world grows from. Words work too. */
+export function seedNumber(seed: string): number {
+  if (/^\d{1,9}$/.test(seed)) return Number(seed)
+  let hash = 2166136261
+  for (const letter of seed) hash = Math.imul(hash ^ letter.codePointAt(0)!, 16777619)
+  // Out of reach of the plain numbers.
+  return (hash >>> 0) + 1e9
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
+const only = <T>(value: unknown, type: 'string' | 'number') =>
+  Array.isArray(value) ? value.filter((item): item is T => typeof item === type) : []
+const number = (value: unknown) => Number.isFinite(value) ? value as number : 0
+
+/** read makes a save of whatever was stored, leaving out what makes no sense. */
+function read(value: unknown): Save | undefined {
+  if (!isRecord(value)) return undefined
+  const { at } = value
+  const place = isRecord(at) && [at.x, at.y, at.z, at.yaw].every(Number.isFinite) ? at as Save['at'] : undefined
+  return {
+    found: only<string>(value.found, 'string'), tricks: only<string>(value.tricks, 'string'),
+    pearls: only<number>(value.pearls, 'number'), points: number(value.points), played: number(value.played), at: place,
+  }
+}
+
+/** Worlds keeps a save for every world that was started, also after the page is closed. */
+export class Worlds {
+  #shelf: Shelf | undefined
+  /** What was saved, for when storage is blocked. */
+  #kept = new Map<string, Save>()
+
+  constructor(shelf?: Shelf) {
+    this.#shelf = shelf
+    this.#read()
+    this.#adopt()
+  }
+
+  /** list is every world that was started, the last played first. */
+  get list(): [seed: string, save: Save][] {
+    return [...this.#kept].sort(([, a], [, b]) => b.played - a.played)
+  }
+
+  load(seed: string): Save | undefined {
+    return this.#kept.get(seed)
+  }
+
+  save(seed: string, save: Save) {
+    // Another tab may be playing another world.
+    this.#read()
+    this.#kept.set(seed, save)
+    try {
+      this.#shelf?.setItem(KEY, JSON.stringify(Object.fromEntries(this.#kept)))
+    } catch {
+      // It still counts until the page is closed.
+    }
+  }
+
+  /** unused makes up a seed for a world not seen before. */
+  unused(random = Math.random): string {
+    for (;;) {
+      const seed = String(100000 + Math.floor(random() * 900000))
+      if (!this.#kept.has(seed)) return seed
+    }
+  }
+
+  #read() {
+    try {
+      const stored: unknown = JSON.parse(this.#shelf?.getItem(KEY) ?? '{}')
+      if (!isRecord(stored)) return
+      for (const [seed, value] of Object.entries(stored)) {
+        const save = read(value)
+        if (save) this.#kept.set(seed, save)
+      }
+    } catch {
+      // Storage can be blocked, or hold something odd. Go on with what there is.
+    }
+  }
+
+  /** adopt gives an album from before there were seeds to the world it was filled in. */
+  #adopt() {
+    try {
+      const found = only<string>(JSON.parse(this.#shelf?.getItem(OLD_ALBUM) ?? '[]'), 'string')
+      if (!found.length) return
+      const classic = String(CLASSIC)
+      if (!this.#kept.has(classic)) this.save(classic, { found, tricks: [], pearls: [], points: 0, played: Date.now() })
+      this.#shelf?.removeItem(OLD_ALBUM)
+    } catch {
+      // Then there is nothing to adopt.
+    }
+  }
+}

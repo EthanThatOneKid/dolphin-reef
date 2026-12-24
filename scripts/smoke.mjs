@@ -24,12 +24,12 @@ await mkdir('screenshots', { recursive: true })
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 const errors = []
 
-async function open(width, height, isMobile) {
+async function open(width, height, isMobile, address = '') {
   const page = await browser.newPage({ viewport: { width, height }, isMobile, hasTouch: isMobile })
   page.setDefaultTimeout(60_000)
   page.on('pageerror', (error) => errors.push(String(error)))
   page.on('console', (message) => message.type() === 'error' && errors.push(message.text()))
-  await page.goto(`http://127.0.0.1:${server.address().port}/`)
+  await page.goto(`http://127.0.0.1:${server.address().port}/${address}`)
   await page.waitForFunction(() => document.getElementById('sea').dataset.yaw)
   return page
 }
@@ -48,7 +48,7 @@ const tilt = (page, beta, gamma) => page.evaluate(([beta, gamma]) => {
 
 try {
   if (only !== 'laptop') {
-    const phone = await open(390, 844, true)
+    const phone = await open(390, 844, true, '?seed=2007')
     await phone.screenshot({ path: 'screenshots/phone-intro.png' })
     await phone.getByRole('button', { name: 'Dive in' }).click()
     await tilt(phone, 50, 0)
@@ -62,8 +62,15 @@ try {
       return Number(dataset.yaw) < yaw - 0.25 && Number(dataset.pitch) > pitch + 0.2
     }, before)
     await phone.screenshot({ path: 'screenshots/phone-play.png' })
-    const extra = await phone.evaluate(() => document.documentElement.scrollWidth - innerWidth)
-    assert.ok(extra <= 0, `page is ${extra}px too wide`)
+    const fits = async () => {
+      const extra = await phone.evaluate(() => document.documentElement.scrollWidth - innerWidth)
+      assert.ok(extra <= 0, `page is ${extra}px too wide`)
+    }
+    await fits()
+    await phone.reload()
+    await phone.getByRole('button', { name: 'Resume world 2007' }).waitFor()
+    await fits()
+    await phone.screenshot({ path: 'screenshots/phone-worlds.png' })
     await phone.close()
   }
 
@@ -71,11 +78,19 @@ try {
     const laptop = await open(1280, 720, false)
     await laptop.screenshot({ path: 'screenshots/laptop-intro.png' })
     await laptop.getByRole('button', { name: 'Dive in' }).click()
+    // A first visit makes up a world and puts it in the address.
+    const seed = new URL(laptop.url()).searchParams.get('seed')
+    assert.match(seed, /^\d{6}$/)
     const start = await heading(laptop)
     await laptop.keyboard.down('ArrowLeft')
     await laptop.waitForFunction((yaw) => Number(document.getElementById('sea').dataset.yaw) > yaw + 0.25, start.yaw)
     await laptop.keyboard.up('ArrowLeft')
     await laptop.screenshot({ path: 'screenshots/laptop-play.png' })
+    // The same browser comes back to the same world, also without the address.
+    await laptop.goto(laptop.url().split('?')[0])
+    await laptop.getByRole('button', { name: `Resume world ${seed}` }).waitFor()
+    assert.equal(new URL(laptop.url()).searchParams.get('seed'), seed)
+    await laptop.screenshot({ path: 'screenshots/laptop-worlds.png' })
   }
 
   assert.deepEqual(errors, [])

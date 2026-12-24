@@ -1,5 +1,6 @@
 import { Color, LatheGeometry, Vector2, Vector3, type BufferGeometry, type Scene } from 'three'
 import { sheet } from '@/coral'
+import { place } from '@/layout'
 import { ball, hull, join, paint } from '@/life/anatomy'
 import { between, ease, settle, smooth, swing, View, wild } from '@/life/homes'
 import { facing, Herd, living, type Around, type Life } from '@/life/kit'
@@ -128,7 +129,7 @@ export class Anemones implements Life {
   constructor(scene: Scene, random: () => number, solids: Solids) {
     const start = [[8, 2], [-9, -18], [-10, 36], [16, 24], [22, -8]]
     const tints = ['#ffffff', '#ffb0f0', '#c8b0ff', '#b8ffd0', '#ffd0a0']
-    for (const [i, [x, z]] of [...start, ...wild(random, 7)].entries()) {
+    for (const [i, [x, z]] of [...start.map(([x, z]) => place(x, z)), ...wild(random, 7)].entries()) {
       const size = between(random, 1.25, 1.75)
       const at = settle(solids, x, z, 1.4)
       const count = 3 + Math.floor(random() * 3)

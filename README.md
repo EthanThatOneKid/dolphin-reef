@@ -29,7 +29,7 @@ down to find out who lives in that hole in the sand.
 ![The album, with found creatures in colour and the rest as silhouettes](docs/album.jpg)
 
 Swim up close to a creature and it goes in your album. The ones you haven't met stay a silhouette
-and a hint. Fill a page for a bonus. Your album is kept in your browser for next time.
+and a hint. Fill a page for a bonus.
 
 | Rarity | First meeting | For example |
 | --- | --- | --- |
@@ -37,6 +37,16 @@ and a hint. Fill a page for a bonus. Your album is kept in your browser for next
 | Uncommon | 250 points | Sea turtle, reef squid, garden eel |
 | Rare | 500 points | Manta ray, octopus, ammonite |
 | Legendary | 1,000 points | Only four. Good luck. |
+
+## A new sea every time
+
+Every world grows from a seed: its islands, city, reefs, hoops, pearls and where everyone lives. Your
+first visit makes one up and puts it in the address, so sharing the link shares the world. Any number
+or word works, such as [`?seed=dolphin`](https://ethanthatonekid.github.io/dolphin-reef/?seed=dolphin).
+The first reef of all is [`?seed=2007`](https://ethanthatonekid.github.io/dolphin-reef/?seed=2007).
+
+Each world keeps its own album, pearls, points and the place you left off, in your browser. When you
+come back, resume one from the list or start a new one. **Worlds** in the bar takes you to the list.
 
 ## How to play
 
@@ -81,4 +91,4 @@ in `src/tuning.ts`.
 
 `npm run dev` starts a local server. Built with [three.js](https://threejs.org/) and Vite. Tilt
 reading comes from [tilt-scope](https://github.com/EthanThatOneKid/tilt-scope). Animals live in
-`src/life`, and the album in `src/album`. Owner: @EthanThatOneKid.
+`src/life`, the album in `src/album`, and `src/layout.ts` lays out the world of a seed. Owner: @EthanThatOneKid.

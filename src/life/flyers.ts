@@ -2,6 +2,7 @@ import { Color, Quaternion, Vector3, type BufferGeometry, type Scene } from 'thr
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { painted, sheet } from '@/coral'
 import { floorAt } from '@/ground'
+import { place } from '@/layout'
 import { facing, Herd, living, type Around, type Life } from '@/life/kit'
 import { ease, laneAt, openWater, Sight, turnTo } from '@/life/lane'
 import { blade, eyes, fork, loft, type Slice } from '@/life/loft'
@@ -107,7 +108,8 @@ export class FlyingFish implements Life {
   #sight = new Sight()
 
   constructor(scene: Scene, random: () => number, _solids: Solids) {
-    this.schools = ([[4, 6, 18], [-36, 58, 14], [58, -34, 14]] as const).map(([x, z, count]): School => {
+    this.schools = ([[4, 6, 18], [-36, 58, 14], [58, -34, 14]] as const).map(([nearX, nearZ, count]): School => {
+      const [x, z] = place(nearX, nearZ, 7, 8)
       const at = new Vector3(x, -1.7, z)
       const yaw = random() * 6.283
       return {

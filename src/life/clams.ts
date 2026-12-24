@@ -1,5 +1,6 @@
 import { Color, SphereGeometry, Vector3, type BufferGeometry, type Quaternion, type Scene } from 'three'
 import { sheet } from '@/coral'
+import { place } from '@/layout'
 import { join, paint } from '@/life/anatomy'
 import { between, ease, settle, smooth, threat, View, wild } from '@/life/homes'
 import { facing, Herd, living, type Around, type Life } from '@/life/kit'
@@ -92,7 +93,7 @@ export class Clams implements Life {
 
   constructor(scene: Scene, random: () => number, solids: Solids) {
     const near = [[-9, 2], [11, 14], [10, -20], [-13, 28], [14, 46]]
-    for (const [x, z] of [...near, ...wild(random, 7)]) {
+    for (const [x, z] of [...near.map(([x, z]) => place(x, z)), ...wild(random, 7)]) {
       // One large, and sometimes a smaller one beside it.
       const count = random() < 0.45 ? 2 : 1
       for (let n = 0; n < count; n++) {

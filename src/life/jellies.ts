@@ -1,5 +1,6 @@
 import { Quaternion, Vector3, type BufferGeometry, type Scene } from 'three'
 import { floorAt } from '@/ground'
+import { placed } from '@/layout'
 import { newCompassJelly, newLionsMane, newMoonJelly } from '@/life/jellyshapes'
 import { Herd, living, type Around, type Life } from '@/life/kit'
 import { ease, Sight } from '@/life/lane'
@@ -112,7 +113,8 @@ export class Jellies implements Life {
         fishing: random() < 0.5, flare: 0, size, spin: random() * 6.283, floor, shove: new Vector3(),
       }
     }
-    const bloom = (x: number, y: number, z: number, count: number) => Array.from({ length: count }, () => {
+    const bloom = (...spot: [number, number, number]) => (count: number) => Array.from({ length: count }, () => {
+      const [x, y, z] = placed(spot)
       const [angle, away] = [random() * 6.283, Math.sqrt(random()) * 9]
       const [height, size] = [y + (random() - 0.5) * 9, 0.7 + random() * 0.6]
       const one = jelly(MOON, x + Math.cos(angle) * away, height, z + Math.sin(angle) * away, size)
@@ -121,7 +123,7 @@ export class Jellies implements Life {
       return one
     })
     const alone = (habits: Habits, places: readonly (readonly [number, number, number, number])[]) =>
-      places.map(([x, y, z, size]) => jelly(habits, x, y, z, size))
+      places.map((spot) => placed(spot)).map(([x, y, z, size]) => jelly(habits, x, y, z, size))
     const kind = (name: string, shape: BufferGeometry, tall: number, reach: number, jellies: Jelly[]) => {
       const material = living(motion(tall, reach), {
         transparent: true, depthWrite: false, roughness: 0.12, envMapIntensity: 1.3,
@@ -133,7 +135,7 @@ export class Jellies implements Life {
       herd.mesh.renderOrder = 2
       return { herd, jellies }
     }
-    const moons = [...bloom(26, -8.5, 13, 28), ...bloom(-52, -11, -44, 14), ...bloom(84, -12, -46, 10)]
+    const moons = [...bloom(26, -8.5, 13)(28), ...bloom(-52, -11, -44)(14), ...bloom(84, -12, -46)(10)]
     const compasses = alone(COMPASS, [[-38, -8, -22, 1.35], [-40, -8, 14, 1.2], [60, -9, -22, 1.5], [-20, -8, 96, 1.4]])
     this.kinds = [
       kind('moon-jelly', newMoonJelly(), 0.53, 1.1, moons),

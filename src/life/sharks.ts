@@ -1,5 +1,6 @@
 import { Vector3, type Scene } from 'three'
 import { floorAt } from '@/ground'
+import { place, placed } from '@/layout'
 import { Cruiser, clearOf, ease, headingTo, loopOf, orbit, type Gait, type Patrol } from '@/life/cruiser'
 import { Herd, living, type Around, type Life } from '@/life/kit'
 import { blacktipShape, SHARK_MOTION, tigerShape } from '@/life/shark-shapes'
@@ -47,14 +48,15 @@ export class Sharks implements Life {
       ]),
     ]
     this.#tigers = rounds.map((journey, i): Tiger => {
-      const from = i ? journey.points[9] : new Vector3(22, -10.5, 0)
+      const from = i ? journey.points[9] : new Vector3(...placed([22, -10.5, 0]))
       return {
         body: new Cruiser(TIGER, from, headingTo(from, journey.points[0])), journey,
         phase: random() * 6, effort: 0.6, clock: random() * 20,
         mode: 'patrol', left: 0, bored: 3, way: 1, round: 0, bearing: 0,
       }
     })
-    this.#blacktips = SHALLOWS.flatMap(([x, z, roam, count]) => Array.from({ length: count }, (): Blacktip => {
+    this.#blacktips = SHALLOWS.flatMap(([nearX, nearZ, roam, count]) => Array.from({ length: count }, (): Blacktip => {
+      const [x, z] = place(nearX, nearZ, 6, 6)
       const home = new Vector3(x, roam, z)
       const goal = this.#wander(home, random)
       return {
