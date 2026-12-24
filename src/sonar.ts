@@ -137,9 +137,12 @@ export class Sonar {
     const { x, y, off } = onScreen(at, camera, { x: 1 - 64 / width, y: 1 - 64 / height })
     const left = (x + 1) / 2 * width
     let top = (1 - y) / 2 * height
-    // Two on the same edge go one below the other.
     if (off !== undefined) {
-      while (taken.some((other) => Math.abs(other.x - left) < 40 && Math.abs(other.y - top) < 58)) top += 10
+      // Stay above the bar with the buttons, which is taller on a phone.
+      top = Math.min(top, height - (width > 620 ? 130 : 200))
+      // Two on the same edge go one above the other.
+      const way = top > height / 2 ? -10 : 10
+      while (taken.some((other) => Math.abs(other.x - left) < 40 && Math.abs(other.y - top) < 58)) top += way
       taken.push({ x: left, y: top })
     }
     element.style.transform = `translate(${left.toFixed(1)}px, ${top.toFixed(1)}px)`
