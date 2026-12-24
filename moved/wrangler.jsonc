@@ -1,0 +1,10 @@
+// The game's first address, https://iridelphin.etok.me, which only sends players on.
+// Deployed by hand, as it should never change: npx wrangler deploy -c moved/wrangler.jsonc
+{
+  "name": "iridelphin-moved",
+  "account_id": "395cea49f44bdda4c37840cd5ea6742a",
+  "compatibility_date": "2026-12-24",
+  "assets": { "directory": "./page", "not_found_handling": "single-page-application" },
+  "routes": [{ "pattern": "iridelphin.etok.me", "custom_domain": true }],
+  "workers_dev": false,
+}
