@@ -106,3 +106,5 @@ in `src/tuning.ts`.
 `npm run dev` starts a local server. `npm run build && npx wrangler deploy` puts the game online. Built with [three.js](https://threejs.org/) and Vite. Tilt
 reading comes from [tilt-scope](https://github.com/EthanThatOneKid/tilt-scope). Animals live in
 `src/life`, the album in `src/album`, and `src/layout.ts` lays out the world of a seed. Owner: @EthanThatOneKid.
+
+A [FartLabs](https://fartlabs.org) Studio game. This is an early release, and it is still growing.
