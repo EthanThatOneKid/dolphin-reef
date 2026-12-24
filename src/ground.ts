@@ -42,12 +42,44 @@ let { east, south } = CLASSIC_LAND
 
 /** shapeLand sets the sea bed that floorAt describes. */
 export function shapeLand(land: Land): void {
-  ({ east, south, islands: ISLANDS } = land)
+  chart = undefined
+  ;({ east, south, islands: ISLANDS } = land)
   CITY.set(land.city[0], 0, land.city[1])
+}
+
+/** The chart covers this far from the middle each way, with a height for every metre. */
+const CHARTED = 256
+const ACROSS = CHARTED * 2 + 1
+/** Heights that were looked up before. Places nobody has been yet are NaN. */
+let chart: Float32Array | undefined
+
+/**
+ * chartFloor makes floorAt remember heights and blend between them, which is much quicker and off by a few centimetres
+ * at most. Call it once the world is laid out: where things grow has to come from the exact heights, or worlds would
+ * change.
+ */
+export function chartFloor(): void {
+  chart = new Float32Array(ACROSS * ACROSS).fill(NaN)
+}
+
+function sounding(known: Float32Array, ix: number, iz: number): number {
+  const i = iz * ACROSS + ix
+  const height = known[i]
+  // Only NaN differs from itself.
+  return height === height ? height : known[i] = exactFloor(ix - CHARTED, iz - CHARTED)
 }
 
 /** floorAt is the height of the ground. The water's surface is 0. */
 export function floorAt(x: number, z: number): number {
+  if (!chart || !(Math.abs(x) < CHARTED && Math.abs(z) < CHARTED)) return exactFloor(x, z)
+  const [ix, iz] = [Math.floor(x), Math.floor(z)]
+  const [u, v, cx, cz] = [x - ix, z - iz, ix + CHARTED, iz + CHARTED]
+  const near = sounding(chart, cx, cz) * (1 - u) + sounding(chart, cx + 1, cz) * u
+  const far = sounding(chart, cx, cz + 1) * (1 - u) + sounding(chart, cx + 1, cz + 1) * u
+  return near * (1 - v) + far * v
+}
+
+function exactFloor(x: number, z: number): number {
   let y = noise(x * 0.017 + 9 + east, z * 0.017 + south) * 13 - 32
   y += noise(x * 0.06 + east, z * 0.06 + 4 + south) * 3.4 + noise(x * 0.21, z * 0.21) * 0.8
   // A shallow garden to start in.

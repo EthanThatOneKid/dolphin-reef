@@ -1,9 +1,10 @@
 import {
-  BufferAttribute, Color, CubicInterpolant, DoubleSide, Euler, InstancedMesh, MathUtils, Matrix4, MeshStandardMaterial,
+  BufferAttribute, Color, CubicInterpolant, DoubleSide, Euler, FrontSide, InstancedMesh, MathUtils, Matrix4, MeshStandardMaterial,
   Quaternion, SphereGeometry, Vector3, type BufferGeometry, type PerspectiveCamera, type Scene,
 } from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { painted, sheet } from '@/coral'
+import { Herd, living } from '@/life/kit'
 import type { Solids } from '@/solids'
 import { sea } from '@/water'
 
@@ -409,25 +410,19 @@ type School = { center: Vector3; radius: number; speed: number; start: number; m
 const TURNS = 4
 /** Beyond this nobody can see whether a small fish swims through a coral. */
 const FELT = 60
+/** Beyond this a small fish is drawn with fewer triangles. */
+const PLAIN = 24
 
 /** Fish swims the schools round the reef, scattering from the dolphin, and a few larger fish beside the player. */
 export class Fish {
-  #kinds: { mesh: InstancedMesh; schools: School[]; size: number }[] = []
+  #kinds: { herd: Herd; schools: School[]; size: number }[] = []
 
   constructor(scene: Scene, random: () => number, floor: Floor) {
     for (const { name, paint, tall, size } of KINDS) {
-      const material = new MeshStandardMaterial({ vertexColors: true, roughness: 0.28, envMapIntensity: 0.8 })
-      material.onBeforeCompile = (shader) => {
-        shader.uniforms.uTime = sea.time
-        shader.vertexShader = `uniform float uTime;\n${shader.vertexShader}`.replace('#include <begin_vertex>', `
-          #include <begin_vertex>
-          float back = 0.6 - position.z;
-          transformed.x += sin(uTime * 11.0 + position.z * 2.6 + float(gl_InstanceID) * 1.7) * 0.075 * back * back;`)
-      }
-      const mesh = new InstancedMesh(fishShape(paint, tall), material, SCHOOLS * EACH)
-      mesh.name = name
-      material.defines!.CREATURE = ''
-      mesh.frustumCulled = false
+      const material = living(`float back = 0.6 - position.z;
+        transformed.x += sin(uTime * 11.0 + position.z * 2.6 + aMood.x) * 0.075 * back * back;`,
+      { roughness: 0.28, envMapIntensity: 0.8, side: FrontSide })
+      const herd = new Herd(scene, fishShape(paint, tall), material, SCHOOLS * EACH, 140).as(name).simplify(PLAIN, 0.3)
       const schools = Array.from({ length: SCHOOLS }, (_, n): School => {
         const [angle, away] = [random() * 6.283, n === 0 ? 12 + random() * 14 : 35 + random() * 130]
         const [x, z] = [Math.cos(angle) * away, Math.sin(angle) * away]
@@ -442,8 +437,7 @@ export class Fish {
           })),
         }
       })
-      scene.add(mesh)
-      this.#kinds.push({ mesh, schools, size })
+      this.#kinds.push({ herd, schools, size })
     }
     this.#companions = new Companions(scene, random)
   }
@@ -451,11 +445,9 @@ export class Fish {
   #companions: Companions
   #frame = 0
 
-  #matrix = new Matrix4()
   #turn = new Quaternion()
   #euler = new Euler()
   #point = new Vector3()
-  #scale = new Vector3()
   #away = new Vector3()
 
   /** update moves every fish. Call it after the camera has moved. When it goes off "alone", the companions wait. */
@@ -463,7 +455,8 @@ export class Fish {
     const t = sea.time.value
     this.#frame++
     if (!alone) this.#companions.update(dolphin, camera, floor, solids, dt)
-    for (const { mesh, schools, size } of this.#kinds) {
+    for (const { herd, schools, size } of this.#kinds) {
+      herd.begin(camera)
       schools.forEach((school, n) => school.members.forEach((fish, i) => {
         const along = school.start + t * school.speed + fish.lag
         const radius = school.radius + Math.cos(fish.angle + t * 0.4) * fish.radius
@@ -491,10 +484,9 @@ export class Fish {
         fish.shove.sub(this.#away)
         this.#euler.set(0, Math.atan2(-Math.sin(along) * school.speed, Math.cos(along) * school.speed), 0)
         this.#turn.setFromEuler(this.#euler)
-        this.#scale.setScalar(size * (0.8 + 0.4 * ((i * 7) % 10) / 10))
-        mesh.setMatrixAt(n * EACH + i, this.#matrix.compose(this.#point, this.#turn, this.#scale))
+        herd.draw(this.#point, this.#turn, size * (0.8 + 0.4 * ((i * 7) % 10) / 10), [(n * EACH + i) * 1.7])
       }))
-      mesh.instanceMatrix.needsUpdate = true
+      herd.end()
     }
   }
 }

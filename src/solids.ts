@@ -14,9 +14,12 @@ const CELL = 12
 /** push only looks in one cell, so solids are filed this much wider than they are. */
 const MARGIN = 1.5
 
+/** keyOf gives every cell its own number. Text would have to be made anew for each question. */
+const keyOf = (x: number, z: number) => (x + 4096) * 8192 + z + 4096
+
 /** Solids answers "what is this touching?" quickly, however many things there are. */
 export class Solids {
-  #cells = new Map<string, Solid[]>()
+  #cells = new Map<number, Solid[]>()
 
   /** add files a solid. It may bob up and down afterwards, but must not move sideways. */
   add(solid: Solid): Solid {
@@ -26,7 +29,7 @@ export class Solids {
     const [z0, z1] = [Math.min(a.z, b.z) - reach, Math.max(a.z, b.z) + reach].map((value) => Math.floor(value / CELL))
     for (let x = x0; x <= x1; x++) {
       for (let z = z0; z <= z1; z++) {
-        const key = `${x},${z}`
+        const key = keyOf(x, z)
         const cell = this.#cells.get(key)
         if (cell) cell.push(solid)
         else this.#cells.set(key, [solid])
@@ -43,7 +46,7 @@ export class Solids {
 
   /** push moves a ball of up to 1.5 out of everything it overlaps, and says which way it was pushed. */
   push(point: Point, radius: number): Hit | undefined {
-    const cell = this.#cells.get(`${Math.floor(point.x / CELL)},${Math.floor(point.z / CELL)}`)
+    const cell = this.#cells.get(keyOf(Math.floor(point.x / CELL), Math.floor(point.z / CELL)))
     if (!cell) return undefined
     const out = { x: 0, y: 0, z: 0 }
     for (const { a, b, radius: size } of cell) {

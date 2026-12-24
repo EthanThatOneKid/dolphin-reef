@@ -3,6 +3,7 @@ import {
   type BufferGeometry, type Color, type MeshStandardMaterialParameters, type PerspectiveCamera, type Scene,
 } from 'three'
 import type { Solids } from '@/solids'
+import { simpler } from '@/lod'
 import { sea } from '@/water'
 
 /** Around is what an animal can notice, once per frame. */
@@ -63,15 +64,18 @@ const TURN = new Quaternion()
 
 /**
  * Herd draws many copies of one animal in a single call. Each frame: begin, draw every one, end.
- * Those out of range or out of view are left out, so they cost nothing.
+ * Those out of range or out of view are left out, so they cost nothing. The mesh has the ones close by, and "far" the
+ * rest, if they are drawn simpler.
  */
 export class Herd {
   mesh: InstancedMesh
-  #mood: InstancedBufferAttribute
+  #near: Batch
+  #far: Batch | undefined
+  #beyond = Infinity
+  #scene: Scene
   #range: number
   #eye = new Vector3()
   #view = new Vector3()
-  #count = 0
   #most: number
   /** How far off the middle of the view still counts as in it. */
   #widest = 0
@@ -80,13 +84,18 @@ export class Herd {
   constructor(scene: Scene, geometry: BufferGeometry, material: MeshStandardMaterial, most: number, range = 100) {
     this.#most = most
     this.#range = range
-    this.mesh = new InstancedMesh(geometry, material, most)
-    this.#mood = new InstancedBufferAttribute(new Float32Array(most * 4), 4).setUsage(DynamicDrawUsage)
-    geometry.setAttribute('aMood', this.#mood)
-    this.mesh.instanceMatrix.setUsage(DynamicDrawUsage)
-    this.mesh.frustumCulled = false
-    this.mesh.count = 0
+    this.#scene = scene
+    this.#near = new Batch(geometry, material, most)
+    this.mesh = this.#near.mesh
     scene.add(this.mesh)
+  }
+
+  /** simplify draws the ones further than "beyond" from the camera with only a share of the triangles. */
+  simplify(beyond: number, share: number): this {
+    this.#beyond = beyond
+    this.#far = new Batch(simpler(this.mesh.geometry, share), this.mesh.material as MeshStandardMaterial, this.#most)
+    this.#scene.add(this.#far.mesh)
+    return this
   }
 
   /** as names the creature, so that the album can recognise it. */
@@ -98,7 +107,8 @@ export class Herd {
   }
 
   begin(camera: PerspectiveCamera) {
-    this.#count = 0
+    this.#near.count = 0
+    if (this.#far) this.#far.count = 0
     // From the middle of the view to its corner.
     const up = Math.tan(camera.fov * Math.PI / 360)
     this.#widest = up * Math.hypot(1, camera.aspect)
@@ -111,22 +121,55 @@ export class Herd {
     AT.subVectors(at, this.#eye)
     // Anything up to 12 behind the camera stays, since big animals reach into view from there.
     const [square, ahead] = [AT.lengthSq(), AT.dot(this.#view)]
-    if (this.#count >= this.#most || square > this.#range ** 2 || ahead < -12 && !census.on) return false
+    // A census reads the places from the first mesh, so then they all go there.
+    const batch = this.#far && !census.on && square > this.#beyond ** 2 ? this.#far : this.#near
+    if (batch.count >= this.#most || square > this.#range ** 2 || ahead < -12 && !census.on) return false
     // The same allowance to the sides, for anything not close by.
     if (!census.on && square > 400 && Math.sqrt(square - ahead * ahead) > Math.max(0, ahead) * this.#widest + 12) return false
     matrix.compose(at, turn, ONE.setScalar(scale))
-    this.mesh.setMatrixAt(this.#count, matrix)
-    this.#mood.setXYZW(this.#count, mood[0], mood[1] ?? 0, mood[2] ?? 0, mood[3] ?? 0)
-    if (color) this.mesh.setColorAt(this.#count, color)
-    this.#count++
+    batch.add(matrix, mood, color)
     return true
   }
 
   end() {
-    this.mesh.count = this.#count
-    this.mesh.visible = this.#count > 0
+    this.#near.send()
+    this.#far?.send()
+  }
+}
+
+/** Batch is the animals of a herd that share one shape. */
+class Batch {
+  mesh: InstancedMesh
+  count = 0
+  #mood: InstancedBufferAttribute
+  #tinted = false
+
+  constructor(geometry: BufferGeometry, material: MeshStandardMaterial, most: number) {
+    this.mesh = new InstancedMesh(geometry, material, most)
+    this.#mood = new InstancedBufferAttribute(new Float32Array(most * 4), 4).setUsage(DynamicDrawUsage)
+    geometry.setAttribute('aMood', this.#mood)
+    this.mesh.instanceMatrix.setUsage(DynamicDrawUsage)
+    // Having colours changes the shader. Made only when the first animal shows up, they would stop the game to compile it.
+    this.mesh.instanceColor = new InstancedBufferAttribute(new Float32Array(most * 3).fill(1), 3)
+    this.mesh.frustumCulled = false
+    this.mesh.count = 0
+  }
+
+  add(place: Matrix4, mood: Mood, color?: Color) {
+    this.mesh.setMatrixAt(this.count, place)
+    this.#mood.setXYZW(this.count, mood[0], mood[1] ?? 0, mood[2] ?? 0, mood[3] ?? 0)
+    if (color) {
+      this.mesh.setColorAt(this.count, color)
+      this.#tinted = true
+    }
+    this.count++
+  }
+
+  send() {
+    this.mesh.count = this.count
+    this.mesh.visible = this.count > 0
     this.mesh.instanceMatrix.needsUpdate = true
     this.#mood.needsUpdate = true
-    if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true
+    if (this.#tinted) this.mesh.instanceColor!.needsUpdate = true
   }
 }

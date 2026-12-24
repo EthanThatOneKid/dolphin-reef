@@ -1,8 +1,9 @@
 import { InstancedMesh, MathUtils, Matrix4, PerspectiveCamera, Scene, Vector3 } from 'three'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { corals } from '@/coral'
 import { Fish } from '@/fish'
 import { floorAt, seeded } from '@/ground'
+import { census } from '@/life/kit'
 import { Solids } from '@/solids'
 import { sea } from '@/water'
 
@@ -59,9 +60,13 @@ describe.each([['wide', 1.78], ['tall', 0.5]])('companions on a %s screen', (_, 
 })
 
 describe('school fish', () => {
+  afterEach(() => { census.on = false })
+
   it('go round something in their way without jerking', () => {
     const [scene, solids] = [new Scene(), new Solids()]
     const fish = new Fish(scene, seeded(2007), floorAt)
+    // Draws the fish out of view too, so that the first one is always the same.
+    census.on = true
     const mesh = scene.children[0] as InstancedMesh
     const [camera, matrix] = [new PerspectiveCamera(), new Matrix4()]
     const place = () => {
