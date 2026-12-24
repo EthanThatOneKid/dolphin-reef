@@ -71,6 +71,9 @@ try {
     await phone.getByRole('button', { name: 'Resume world 2007' }).waitFor()
     await fits()
     await phone.screenshot({ path: 'screenshots/phone-worlds.png' })
+    await phone.getByRole('button', { name: 'Delete world 2007' }).click()
+    await fits()
+    await phone.screenshot({ path: 'screenshots/phone-delete.png' })
     await phone.close()
   }
 
@@ -91,6 +94,13 @@ try {
     await laptop.getByRole('button', { name: `Resume world ${seed}` }).waitFor()
     assert.equal(new URL(laptop.url()).searchParams.get('seed'), seed)
     await laptop.screenshot({ path: 'screenshots/laptop-worlds.png' })
+    // Deleting asks first. Without any world left, a new one is made up.
+    await laptop.getByRole('button', { name: `Delete world ${seed}` }).click()
+    await laptop.getByRole('button', { name: 'Keep' }).click()
+    await laptop.getByRole('button', { name: `Delete world ${seed}` }).click()
+    await laptop.getByRole('button', { name: 'Delete', exact: true }).click()
+    await laptop.getByRole('button', { name: 'Dive in' }).waitFor()
+    assert.notEqual(new URL(laptop.url()).searchParams.get('seed'), seed)
   }
 
   assert.deepEqual(errors, [])

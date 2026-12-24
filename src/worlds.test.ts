@@ -42,6 +42,16 @@ describe('Worlds', () => {
     expect(new Worlds(shelf).list).toHaveLength(2)
   })
 
+  it('deletes one world for good, also when another tab still knew it', () => {
+    const shelf = newShelf()
+    new Worlds(shelf).save('1', progress())
+    new Worlds(shelf).save('2', progress())
+    const [one, other] = [new Worlds(shelf), new Worlds(shelf)]
+    one.remove('1')
+    other.save('2', progress({ points: 5 }))
+    expect(new Worlds(shelf).list).toEqual([['2', { ...progress({ points: 5 }), at: undefined }]])
+  })
+
   it('makes up seeds that are not taken', () => {
     const worlds = new Worlds()
     worlds.save('100000', progress())
