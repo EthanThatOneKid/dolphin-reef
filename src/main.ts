@@ -18,6 +18,7 @@ import { census, type Around } from '@/life/kit'
 import { newLife } from '@/life/all'
 import { screenAngle, Sensors } from '@/sensors'
 import { Solids } from '@/solids'
+import { Sharpness } from '@/sharpness'
 import { Sonar } from '@/sonar'
 import { Sound } from '@/sound'
 import { boost, leanOnScreen, newSwimmer, steerFromTilt, swim, type Steering, type SwimEvent } from '@/swim'
@@ -429,44 +430,14 @@ function fill(id: string, share: number) {
   ;(tube.firstElementChild as HTMLElement).style.width = `${percent}%`
 }
 
-const SHARPEST = Math.min(devicePixelRatio, 1.75)
-let sharpness = SHARPEST
+const sharpness = new Sharpness(Math.min(devicePixelRatio, 1.75))
 function resize() {
-  renderer.setPixelRatio(sharpness)
+  renderer.setPixelRatio(sharpness.value)
   renderer.setSize(innerWidth, innerHeight, false)
   camera.aspect = innerWidth / innerHeight
 }
 addEventListener('resize', resize)
 resize()
-
-/**
- * Lower the resolution on slow graphics rather than drop frames, and raise it again
- * when there is time to spare. The middle frame of each batch decides, so that one
- * hitch, such as the first sight of something new, doesn't count.
- */
-const recent: number[] = []
-let patience = 1
-let calm = 0
-function keepSmooth(elapsed: number) {
-  // A gap this long means the tab was hidden.
-  if (elapsed > 3) return
-  recent.push(elapsed)
-  if (recent.length < 45 && recent.reduce((sum, value) => sum + value) < 1.5) return
-  const middle = recent.sort((a, b) => a - b)[recent.length >> 1]
-  recent.length = 0
-  if (middle > 1 / 42) {
-    // A rise that had to be undone waits longer before the next try.
-    if (calm > 0) patience = Math.min(patience * 2, 32)
-    calm = 0
-    sharpness = Math.max(Math.min(0.5, SHARPEST), sharpness * (middle > 0.1 ? 0.6 : 0.82))
-    return resize()
-  }
-  if (sharpness < SHARPEST && middle < 1 / 55 && ++calm > 3 * patience) {
-    calm = 1
-    sharpness = Math.min(SHARPEST, sharpness * 1.18)
-    resize()
-  }
-}
 
 // --- The game --------------------------------------------------------------
 
@@ -690,13 +661,17 @@ function film(dt: number) {
   camera.updateMatrixWorld()
 }
 
+// Prepare for drawing everything while the menu is open. Otherwise the game stops for a moment whenever something
+// comes into view for the first time.
+void renderer.compileAsync(scene, camera)
+
 let last = performance.now()
 renderer.setAnimationLoop((now) => {
   const elapsed = (now - last) / 1000
   last = now
   // The reef holds its breath while the album is open.
   if (book.open) return
-  keepSmooth(elapsed)
+  if (sharpness.frame(elapsed)) resize()
   const dt = Math.min(Math.max(elapsed, 0), 0.05) * tuning.game.speed
   sea.time.value += dt
   if (watching) {
