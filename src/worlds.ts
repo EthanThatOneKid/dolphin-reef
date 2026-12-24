@@ -60,6 +60,16 @@ function read(value: unknown): Save | undefined {
   }
 }
 
+/** join keeps the most of two saves of one world. */
+function join(here: Save, other: Save): Save {
+  const tricks = { ...here.tricks }
+  for (const [name, best] of Object.entries(other.tricks)) tricks[name] = Math.max(best, tricks[name] ?? 0)
+  return {
+    found: [...new Set([...here.found, ...other.found])], pearls: [...new Set([...here.pearls, ...other.pearls])],
+    tricks, points: Math.max(here.points, other.points), played: here.played, at: here.at ?? other.at,
+  }
+}
+
 /** Worlds keeps a save for every world that was started, also after the page is closed. */
 export class Worlds {
   #shelf: Shelf | undefined
@@ -86,6 +96,29 @@ export class Worlds {
     this.#read()
     this.#kept.set(seed, save)
     this.#write()
+  }
+
+  /**
+   * receive takes the saves that the old address sends along after the #. Anyone can write such a link,
+   * so it only ever adds to a world that is already here.
+   */
+  receive(hash: string) {
+    const sent = new URLSearchParams(hash.slice(1)).get('saves')
+    if (!sent) return
+    try {
+      const { worlds, album } = JSON.parse(sent) as Record<string, string | null>
+      const old = new Map([[KEY, worlds], [OLD_ALBUM, album]])
+      const shelf: Shelf = {
+        getItem: (key) => old.get(key) ?? null, setItem: (key, value) => void old.set(key, value),
+        removeItem: (key) => void old.delete(key),
+      }
+      for (const [seed, save] of new Worlds(shelf).list) {
+        const here = this.#kept.get(seed)
+        this.save(seed, here ? join(here, save) : save)
+      }
+    } catch {
+      // Not something the old address sent.
+    }
   }
 
   /** remove forgets a world for good. */
