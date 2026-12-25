@@ -85,6 +85,12 @@ try {
     await phone.getByRole('button', { name: 'Sonar' }).click()
     await phone.waitForFunction(() => document.querySelector('.mark:not([hidden]) b')?.textContent.endsWith(' m'))
     await phone.screenshot({ path: 'screenshots/phone-sonar.png' })
+    // A phone has no keys to show on the buttons.
+    assert.ok(await phone.locator('#sonar kbd').isHidden())
+    await phone.getByRole('button', { name: 'Settings', exact: true }).click()
+    await phone.getByRole('switch', { name: 'Invert up and down' }).waitFor()
+    await phone.screenshot({ path: 'screenshots/phone-settings.png' })
+    await phone.getByRole('button', { name: 'Close' }).click()
     const fits = async () => {
       const extra = await phone.evaluate(() => document.documentElement.scrollWidth - innerWidth)
       assert.ok(extra <= 0, `page is ${extra}px too wide`)
@@ -128,6 +134,24 @@ try {
     await laptop.waitForFunction((yaw) => Number(document.getElementById('sea').dataset.yaw) > yaw + 0.25, start.yaw)
     await laptop.keyboard.up('ArrowLeft')
     await laptop.screenshot({ path: 'screenshots/laptop-play.png' })
+    // The buttons show their keys. Inverted, the same key turns the other way.
+    assert.equal(await laptop.locator('#center kbd').innerText(), 'R')
+    const flip = async (on) => {
+      await laptop.keyboard.press('o')
+      const toggle = laptop.getByRole('switch', { name: 'Invert left and right' })
+      await toggle.click()
+      assert.equal(await toggle.getAttribute('aria-checked'), String(on))
+      if (on) await laptop.screenshot({ path: 'screenshots/laptop-settings.png' })
+      await laptop.keyboard.press('o')
+      assert.ok(await laptop.locator('#options').isHidden())
+    }
+    await flip(true)
+    const inverted = await heading(laptop)
+    await laptop.keyboard.down('ArrowLeft')
+    await laptop.waitForFunction((yaw) => Number(document.getElementById('sea').dataset.yaw) < yaw - 0.25, inverted.yaw)
+    await laptop.keyboard.up('ArrowLeft')
+    assert.match(await laptop.evaluate(() => localStorage.getItem('dolphin-reef settings')), /"invertTurn":true/)
+    await flip(false)
     await laptop.keyboard.press('e')
     await laptop.waitForFunction(() => document.querySelector('.mark:not([hidden])'))
     await laptop.screenshot({ path: 'screenshots/laptop-sonar.png' })

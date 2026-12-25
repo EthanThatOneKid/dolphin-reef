@@ -67,7 +67,8 @@
         <button id="fresh" type="button">New world</button>
       </div>
       <p class="keys">No tilt? Steer with the mouse, a finger, the arrow keys or a gamepad. Space sprints.</p>
-      <button id="install" type="button" title="Adds the game to this device. It works without internet too." hidden>Install to play offline</button>
+      <button id="setup" class="pill" type="button">Settings and controls</button>
+      <button id="install" class="pill" type="button" title="Adds the game to this device. It works without internet too." hidden>Install to play offline</button>
       <p id="keep" class="keys" hidden>To play offline, tap Share, then <b>Add to Home Screen</b>. It keeps its own worlds, apart from these.</p>
     </section>
 
@@ -84,6 +85,26 @@
       </header>
       <p class="story"></p>
       <div class="pages"><div class="creatures"></div><div class="tricks"></div></div>
+    </dialog>
+
+    <dialog id="options" class="glass" aria-label="Settings">
+      <header>
+        <h2>Settings</h2>
+        <button class="close" type="button" aria-label="Close">×</button>
+      </header>
+      <div class="pages">
+        <h3>Steering</h3>
+        <button type="button" role="switch" data-setting="invertTurn"><span><b>Invert left and right</b> Steer left to go right</span><i></i></button>
+        <button type="button" role="switch" data-setting="invertClimb"><span><b>Invert up and down</b> Steer up to go down</span><i></i></button>
+        <h3>Sound</h3>
+        <button type="button" role="switch" data-setting="sound"><span><b>Sound</b> Music and effects</span><i></i></button>
+        <h3>Controls</h3>
+        <table>
+          <thead><tr><td></td><th scope="col">Keyboard</th><th scope="col">Gamepad</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <p>Mouse or finger: point to steer, hold to sprint, tap for sonar. On a phone or tablet, tilt to steer.</p>
+      </div>
     </dialog>
 
     <div id="marks" aria-hidden="true"></div>
@@ -103,15 +124,16 @@
       <div class="count"><i class="orb pearl"></i><b id="pearls">0</b><span>pearls</span></div>
       <div class="count"><i class="orb leap"></i><b id="points">0</b><span>points</span></div>
       <div class="calls">
-        <button id="watch" title="Rest, and watch the reef (V)">Watch</button>
-        <button id="sonar" title="Find creatures near you (E, or a quick tap)">Sonar</button>
+        <button id="watch" title="Rest, and watch the reef">Watch</button>
+        <button id="sonar" title="Find creatures near you (or tap the sea)">Sonar</button>
       </div>
       <div class="tools">
-        <button id="book" title="The creatures you have met and the tricks you have landed (B)">Album <b id="met">0</b></button>
+        <button id="book" title="The creatures you have met and the tricks you have landed">Album <b id="met">0</b></button>
         <button id="switch" title="Save, and pick another world">Worlds</button>
-        <button id="center" title="Make the way you hold it now the middle (C)">Recenter</button>
-        <button id="sound" aria-pressed="true" title="Sound (M)">Sound</button>
-        <button id="full" title="Full screen (F)">Full screen</button>
+        <button id="center" title="Make the way you hold it now the middle">Recenter</button>
+        <button id="sound" aria-pressed="true" title="Sound">Sound</button>
+        <button id="full" title="Full screen">Full screen</button>
+        <button id="settings" title="Invert the steering, and see all the controls">Settings</button>
       </div>
     </aside>
     <script type="module" src="/src/main.ts"></script>
