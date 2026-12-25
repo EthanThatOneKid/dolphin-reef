@@ -50,8 +50,11 @@ type Mark = Echo & { element: HTMLElement; label: HTMLElement; heard: boolean }
 
 /** Sonar sends out a ring of light, and marks the creatures that are missing from the album. */
 export class Sonar {
-  /** onEcho is called when the ring reaches something new, and onSilence when there was nothing. */
-  onEcho?: () => void
+  /**
+   * onEcho is called when the ring reaches something new, with how far to the left (-1) or right (1) it is, and how
+   * far off. onSilence is called when there was nothing.
+   */
+  onEcho?: (side: number, distance: number) => void
   onSilence?: () => void
   #album: Album
   #layer: HTMLElement
@@ -128,13 +131,13 @@ export class Sonar {
   #show(mark: Mark, dolphin: Vector3, camera: PerspectiveCamera, dt: number, taken: { x: number; y: number }[]) {
     const { element, label, at } = mark
     if (!mark.heard && mark.distance > this.#age! * SPEED) return
+    const { clientWidth: width, clientHeight: height } = this.#layer
+    const { x, y, off } = onScreen(at, camera, { x: 1 - 64 / width, y: 1 - 64 / height })
     if (!mark.heard) {
       mark.heard = true
       element.hidden = false
-      this.onEcho?.()
+      this.onEcho?.(x, mark.distance)
     }
-    const { clientWidth: width, clientHeight: height } = this.#layer
-    const { x, y, off } = onScreen(at, camera, { x: 1 - 64 / width, y: 1 - 64 / height })
     const left = (x + 1) / 2 * width
     let top = (1 - y) / 2 * height
     if (off !== undefined) {

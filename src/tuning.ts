@@ -58,6 +58,12 @@ export const tuning = {
     climbShare: 0.85, steepest: 0.95, airDistance: 2.5, lean: 0.07,
     view: 60, viewTall: 74, sprintView: 9,
   },
+  feel: {
+    /** Seconds the game nearly stops at a hoop, a good landing and a belly flop, so that they can be felt. */
+    hoopPause: 0.05, landingPause: 0.07, flopPause: 0.09,
+    /** The points a trick needs for that. */
+    goodLanding: 250,
+  },
   game: { speed: 1 },
 }
 

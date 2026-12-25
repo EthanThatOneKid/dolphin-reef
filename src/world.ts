@@ -1,11 +1,11 @@
 import {
   BoxGeometry, BufferAttribute, CanvasTexture, CapsuleGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, Group,
   LatheGeometry, Mesh, MeshStandardMaterial, RepeatWrapping, SphereGeometry, SRGBColorSpace, TorusGeometry, Vector2, Vector3,
-  type InstancedMesh, type Material, type Scene,
+  type DataTexture, type InstancedMesh, type Material, type Scene,
 } from 'three'
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { corals, grass, showPlants } from '@/coral'
-import { CITY, floorAt, ISLANDS, newTerrain, noise } from '@/ground'
+import { CITY, floorAt, ISLANDS, landMap, newTerrain, noise } from '@/ground'
 import { isOpen, type HoopSpot } from '@/hoops'
 import { bubbles, place } from '@/layout'
 import type { Solid, Solids } from '@/solids'
@@ -137,12 +137,16 @@ function balloon(kit: Kit, stripe: string) {
 export class World {
   pearls: Pearl[] = []
   hoops: HoopSpot[] = []
+  /** How high the ground is everywhere. */
+  land: DataTexture
   #kit = newKit()
   #plants: InstancedMesh[]
   #floating: { group: Group; y: number; shell?: Solid }[] = []
 
   constructor(scene: Scene, random: () => number, solids: Solids) {
-    scene.add(newTerrain())
+    const terrain = newTerrain()
+    this.land = landMap(terrain)
+    scene.add(terrain)
     this.#plants = [...corals(scene, random, solids), ...grass(scene, random)]
     this.#city(scene, random, solids)
     this.#islands(scene, random, solids)

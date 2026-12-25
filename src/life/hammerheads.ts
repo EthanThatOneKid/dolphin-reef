@@ -39,7 +39,7 @@ export class Hammerheads implements Life {
       phase: random() * 6, effort: 0.5, sweep: random() * 6, fright: 0,
     }))
     this.#herd = new Herd(scene, hammerheadShape(), living(HAMMER_MOTION, { roughness: 0.32 }), PLACES.length)
-      .as('hammerhead-shark').simplify(45, 0.4)
+      .as('hammerhead-shark').casts().simplify(45, 0.4)
   }
 
   /** beside is a place in the school, for a leader that is somewhere and heads some way. */

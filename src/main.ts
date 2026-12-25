@@ -12,18 +12,21 @@ import { Dolphin } from '@/dolphin'
 import { Fish } from '@/fish'
 import { Flare } from '@/flare'
 import { chartFloor, floorAt, seeded } from '@/ground'
+import { moveFocus, Pad } from '@/gamepad'
+import { buzz } from '@/haptics'
 import { Hoops } from '@/hoops'
 import { layOut } from '@/layout'
 import { census, type Around } from '@/life/kit'
 import { newLife } from '@/life/all'
 import { screenAngle, Sensors } from '@/sensors'
+import { castShadow, settleShadows } from '@/shadows'
 import { Solids } from '@/solids'
 import { Sharpness } from '@/sharpness'
 import { Sonar } from '@/sonar'
 import { Sound } from '@/sound'
 import { boost, leanOnScreen, newSwimmer, steerFromTilt, swim, type Steering, type SwimEvent } from '@/swim'
 import { tuning } from '@/tuning'
-import { Bubbles, installWater, newBackdrop, newSurface, ring, sea, Shafts, SUN } from '@/water'
+import { Bubbles, installWater, newBackdrop, newSurface, ring, sea, Shafts, spread, SUN } from '@/water'
 import { World } from '@/world'
 import { seedNumber, tidySeed, Worlds, type Save } from '@/worlds'
 
@@ -84,7 +87,8 @@ const player = new Dolphin()
 const pod = [{ dolphin: new Dolphin(), delay: 0.16, side: 2.5 }, { dolphin: new Dolphin(), delay: 0.32, side: -2.7 }]
 pod.forEach(({ dolphin }, i) => dolphin.mesh.scale.setScalar(i ? 0.72 : 0.88))
 const flare = new Flare()
-scene.add(newSurface(), new Shafts().mesh, bubbles.mesh, player.mesh, flare.group, ...pod.map(({ dolphin }) => dolphin.mesh))
+scene.add(newSurface(world.land), new Shafts().mesh, bubbles.mesh, player.mesh, flare.group)
+scene.add(...pod.map(({ dolphin }) => dolphin.mesh))
 
 const album = new Album(scene, saved?.found)
 /** The best score of each trick landed in this world. */
@@ -92,6 +96,7 @@ const best = new Map(Object.entries(saved?.tricks ?? {}))
 const portraits = new Portraits(renderer, scene.environment)
 const book = new Book(album, portraits, best)
 const sensors = new Sensors()
+const pad = new Pad()
 const sound = new Sound()
 const sonar = new Sonar(album, find('marks'))
 const ambient = new Ambient(album, solids)
@@ -112,8 +117,8 @@ const keys = new Set<string>()
 /** "travel" is how far the mouse has moved. The click that starts the game shouldn't also steer. */
 let pressed: { x: number; y: number; at: number } | undefined
 const pointer = { x: 0, y: 0, down: false, travel: 0 }
-/** Which of tilt and pointer steers: whichever moved last. */
-let steeredBy: 'tilt' | 'pointer' | undefined
+/** Which of tilt, pointer and gamepad steers: whichever moved last. */
+let steeredBy: 'tilt' | 'pointer' | 'pad' | undefined
 let levelLean: number | undefined
 let tiltMark = { turn: 0, climb: 0 }
 const steering = { turn: 0, climb: 0 }
@@ -123,6 +128,11 @@ function readSteering(): Steering {
   const right = Number(keys.has('ArrowRight') || keys.has('KeyD')) - Number(keys.has('ArrowLeft') || keys.has('KeyA'))
   const up = Number(keys.has('ArrowUp') || keys.has('KeyW')) - Number(keys.has('ArrowDown') || keys.has('KeyS'))
   if (right || up) return { turn: right, climb: up }
+  if (pad.steers) {
+    steeredBy = 'pad'
+    if (sensors.tilt && levelLean !== undefined) tiltMark = { ...steerFromTilt(sensors.tilt, screenAngle(), levelLean) }
+    return pad.steering
+  }
   if (sensors.tilt) {
     levelLean ??= leanOnScreen(sensors.tilt, screenAngle())
     const tilt = steerFromTilt(sensors.tilt, screenAngle(), levelLean)
@@ -144,7 +154,8 @@ function movePointer(event: PointerEvent) {
 
 canvas.addEventListener('pointermove', (event) => {
   // A resting trackpad jitters, and a finger holding the screen to sprint wobbles while tilting.
-  if (steeredBy === 'tilt' && (event.pointerType !== 'mouse' || Math.hypot(event.movementX, event.movementY) < 6)) return
+  const steady = steeredBy === 'tilt' || steeredBy === 'pad'
+  if (steady && (event.pointerType !== 'mouse' || Math.hypot(event.movementX, event.movementY) < 6)) return
   pointer.travel += Math.hypot(event.movementX, event.movementY)
   if (!started || event.pointerType === 'mouse' && pointer.travel < 60) return
   steeredBy = 'pointer'
@@ -199,6 +210,43 @@ addEventListener('blur', () => {
   pointer.down = false
 })
 
+for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => sound.wake())
+addEventListener('gamepadconnected', ({ gamepad }) => {
+  if (gamepad.mapping === 'standard') say('Gamepad ready: stick to steer, A to sprint, X for sonar', 6)
+})
+
+/** usePad does what the buttons of a gamepad ask for. Steering and sprinting are read along with the rest. */
+function usePad(now: number) {
+  pad.read(now / 1000)
+  const { hit, step } = pad
+  if (book.open || !started) {
+    const menu = find(book.open ? 'album' : 'intro')
+    if (book.open && (hit.has('B') || hit.has('Y'))) return book.close()
+    if (book.open && (hit.has('LB') || hit.has('RB'))) return book.turn()
+    if (step) moveFocus(menu, step)
+    if (!hit.has('A') && !hit.has('Start')) return
+    const chosen = document.activeElement
+    if (chosen instanceof HTMLButtonElement && menu.contains(chosen)) chosen.click()
+    else if (!book.open) find('dive').click()
+    return
+  }
+  if (watching) {
+    if (hit.size) stopWatching()
+    return
+  }
+  if (hit.has('X')) ping()
+  if (hit.has('Y')) openBook()
+  if (hit.has('Back')) watch()
+}
+
+/** Seconds left of nearly standing still. */
+let still = 0
+/** impact makes a moment felt: the game holds still for a blink, and the phone or gamepad shakes. */
+function impact(pause: number, strength: number) {
+  still = Math.max(still, pause)
+  buzz(strength, 0.06 + strength * 0.12, pad.source)
+}
+
 function recenter() {
   levelLean = sensors.tilt && leanOnScreen(sensors.tilt, screenAngle())
   if (sensors.tilt) steeredBy = 'tilt'
@@ -236,7 +284,7 @@ function ping() {
   if (at.y > -0.5) return say('Sonar only works under water', 2)
   if (sonar.ping(at)) sound.sonar()
 }
-sonar.onEcho = () => sound.echo()
+sonar.onEcho = (side, distance) => sound.echo(side, distance)
 sonar.onSilence = () => {
   if (album.found.size < CREATURES.size) say('Nothing new near here. Try somewhere else.', 3)
 }
@@ -493,6 +541,7 @@ const wrap = (radians: number) => Math.atan2(Math.sin(radians), Math.cos(radians
 function splash(x: number, z: number, size: number) {
   bubbles.burst(x, 0.1, z, Math.round(40 * size), 6 * size, true)
   bubbles.burst(x, -0.8, z, Math.round(26 * size), 3.5)
+  spread(x, z, size)
   sound.splash(size)
 }
 
@@ -502,6 +551,7 @@ const around: Around = {
     const away = Math.hypot(x - eye.x, z - eye.z)
     if (away > 90) return
     bubbles.burst(x, 0.1, z, Math.ceil(24 * size), 5 * Math.sqrt(size), true)
+    if (size > 0.12) spread(x, z, size)
     if (size > 0.2 && away < 45) sound.splash(size * (1 - away / 45))
   },
   puff(x, y, z, count) {
@@ -514,7 +564,7 @@ function play(dt: number) {
   const quick = 1 - Math.exp(-tuning.steering.quickness * dt)
   steering.turn += (asked.turn - steering.turn) * quick
   steering.climb += (asked.climb - steering.climb) * quick
-  const sprint = started && (pointer.down || keys.has('Space') || keys.has('ShiftLeft'))
+  const sprint = started && (pointer.down || keys.has('Space') || keys.has('ShiftLeft') || pad.sprint)
   if (!started) swimmer.air = 1
 
   const event = swim(swimmer, steering, sprint, dt, floorAt, solids)
@@ -537,6 +587,7 @@ function play(dt: number) {
     boost(swimmer, 0.25)
     bubbles.burst(at.x, at.y, at.z, 24, 5, swimmer.airborne)
     sound.cheer(3)
+    impact(tuning.feel.hoopPause, 0.45)
     say(`Through the hoop +${worth}`, 1.6)
   }
 
@@ -580,6 +631,7 @@ album.onFind = (creature, finished) => {
 function react(event: SwimEvent) {
   if (event.kind === 'bump') {
     sound.bump(event.force)
+    if (started) buzz(Math.min(0.5, event.force * 0.03), 0.08, pad.source)
     bubbles.burst(at.x, at.y, at.z, 5, 1.5)
     return
   }
@@ -590,8 +642,10 @@ function react(event: SwimEvent) {
   }
   splash(at.x, at.z, event.clean ? size : 1)
   if (!started) return
-  if (!event.clean) say('Belly flop! Let go sooner to land nose first.', 2.2)
-  else if (event.trick) {
+  if (!event.clean) {
+    say('Belly flop! Let go sooner to land nose first.', 2.2)
+    impact(tuning.feel.flopPause, 1)
+  } else if (event.trick) {
     // Hoops on the way multiply the trick.
     const { name, flips, rolls } = event.trick
     const fresh = !best.has(name)
@@ -602,6 +656,7 @@ function react(event: SwimEvent) {
     say(`${fresh ? 'New trick! ' : ''}${name}${threaded ? ` through ${threaded > 1 ? `${threaded} hoops` : 'the hoop'}` : ''} +${worth}`, 2.6)
     sound.cheer(2 + Math.abs(event.trick.flips) + Math.abs(event.trick.rolls))
     if (worth >= 500) sound.call()
+    if (worth >= tuning.feel.goodLanding) impact(tuning.feel.landingPause, 0.75)
     // Holding up to leap makes backflips come by themselves. The rest need telling.
     justBackflips = flips > 0 && !rolls ? justBackflips + 1 : 0
     if (justBackflips === 2) later('In the air, steer down for a frontflip, or left or right to roll', 2.8)
@@ -674,10 +729,12 @@ let last = performance.now()
 renderer.setAnimationLoop((now) => {
   const elapsed = (now - last) / 1000
   last = now
+  usePad(now)
   // The reef holds its breath while the album is open.
   if (book.open) return
   if (sharpness.frame(elapsed)) resize()
-  const dt = Math.min(Math.max(elapsed, 0), 0.05) * tuning.game.speed
+  const dt = Math.min(Math.max(elapsed, 0), 0.05) * tuning.game.speed * (still > 0 ? 0.06 : 1)
+  still -= elapsed
   sea.time.value += dt
   if (watching) {
     rest(dt)
@@ -710,9 +767,13 @@ renderer.setAnimationLoop((now) => {
     action()
     find('veil').classList.remove('on')
   }
+  for (const { mesh } of [player, ...pod.map(({ dolphin }) => dolphin)]) {
+    castShadow(mesh.position, mesh.quaternion, 1.5 * mesh.scale.x, 0.5 * mesh.scale.x)
+  }
+  settleShadows(camera.position)
   bubbles.update(camera, dt)
   flare.update(camera, under)
-  sound.update(under)
+  sound.update(under, started && !watching ? swimmer.momentum : 0)
   renderer.render(scene, camera)
   dev?.update()
 

@@ -1,4 +1,8 @@
-import { BufferAttribute, Color, Mesh, MeshStandardMaterial, PlaneGeometry, Vector3 } from 'three'
+import {
+  BufferAttribute, Color, DataTexture, DataUtils, HalfFloatType, LinearFilter, Mesh, MeshStandardMaterial,
+  PlaneGeometry, RedFormat, Vector3,
+} from 'three'
+import { shaded } from '@/shadows'
 
 /** seeded gives the same "random" numbers for the same seed, so a seed is always the same reef. */
 export function seeded(seed: number): () => number {
@@ -91,9 +95,22 @@ function exactFloor(x: number, z: number): number {
   return y - Math.max(0, Math.hypot(x, z) - 215) * 0.35
 }
 
+/** How wide the ground is, and how many tiles that is each way. */
+export const [LAND, TILES] = [640, 180]
+
+/** landMap is a picture of how high the ground is, one point for each corner of its tiles. */
+export function landMap(terrain: Mesh): DataTexture {
+  const points = terrain.geometry.getAttribute('position')
+  const heights = Uint16Array.from({ length: points.count }, (_, i) => DataUtils.toHalfFloat(points.getY(i)))
+  const map = new DataTexture(heights, TILES + 1, TILES + 1, RedFormat, HalfFloatType)
+  map.minFilter = map.magFilter = LinearFilter
+  map.needsUpdate = true
+  return map
+}
+
 /** newTerrain is the sea bed and the islands. */
 export function newTerrain() {
-  const geometry = new PlaneGeometry(640, 640, 180, 180).rotateX(-Math.PI / 2)
+  const geometry = new PlaneGeometry(LAND, LAND, TILES, TILES).rotateX(-Math.PI / 2)
   const points = geometry.getAttribute('position') as BufferAttribute
   const colors = new Float32Array(points.count * 3)
   const [sand, pale, rock, grass, lime] = ['#f3e6b8', '#fffbe6', '#6fae9f', '#3fae12', '#a4e02c'].map((hex) => new Color(hex))
@@ -110,5 +127,6 @@ export function newTerrain() {
   }
   geometry.setAttribute('color', new BufferAttribute(colors, 3))
   geometry.computeVertexNormals()
-  return new Mesh(geometry, new MeshStandardMaterial({ vertexColors: true, roughness: 0.95, envMapIntensity: 0.5 }))
+  const material = new MeshStandardMaterial({ vertexColors: true, roughness: 0.95, envMapIntensity: 0.5 })
+  return new Mesh(geometry, shaded(material))
 }

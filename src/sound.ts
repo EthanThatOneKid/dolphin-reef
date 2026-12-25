@@ -1,6 +1,10 @@
 const CHORDS = [[220, 277.18, 329.63, 415.3], [185, 220, 277.18, 329.63], [146.83, 220, 277.18, 369.99], [164.81, 246.94, 329.63, 415.3]]
 const CHIMES = [659.26, 739.99, 880, 987.77, 1108.73, 1318.51]
 
+/** The order in which the notes of a chord are played, and the seconds between them. */
+const RUN = [0, 2, 1, 3, 2, 1, 3, 2]
+const STEP = 0.25
+
 /** Sound makes all the audio from scratch: a slow pad, glassy chimes, splashes and dolphin calls. */
 export class Sound {
   #context: AudioContext | undefined
@@ -12,6 +16,10 @@ export class Sound {
   #chord = 0
   #nextChord = 0
   #nextChime = 0
+  /** How lively the music is, from 0 to 1, and which note of the run comes next. */
+  #energy = 0
+  #step = 0
+  #nextStep = 0
 
   /** start must be called from a tap. */
   start() {
@@ -45,8 +53,16 @@ export class Sound {
     if (this.#context) this.#out.gain.setTargetAtTime(this.#on ? 0.5 : 0, this.#context.currentTime, 0.08)
   }
 
-  /** update keeps the music going. It is muffled underwater and opens up in the air. */
-  update(under: boolean) {
+  /** wake lets sound through once the player has touched or typed something. A gamepad doesn't count for browsers. */
+  wake() {
+    if (this.#context?.state === 'suspended') void this.#context.resume()
+  }
+
+  /**
+   * update keeps the music going. It is muffled underwater and opens up in the air. Momentum, from 0 to 1, adds a run
+   * of notes, and then a bass.
+   */
+  update(under: boolean, momentum = 0) {
     const context = this.#context
     if (!context) return
     const now = context.currentTime
@@ -62,6 +78,23 @@ export class Sound {
       this.#chime(CHIMES[Math.floor(Math.random() * CHIMES.length)], 0.045)
       this.#nextChime = now + 0.7 + Math.random() * 2.6
     }
+    this.#energy += (momentum - this.#energy) * 0.02
+    // Notes are set a little ahead, so that a slow frame doesn't make the rhythm stumble.
+    if (this.#nextStep < now) this.#nextStep = now
+    for (; this.#nextStep < now + 0.12; this.#nextStep += STEP) this.#play(this.#nextStep)
+  }
+
+  /** play is one step of the lively part of the music. */
+  #play(at: number) {
+    const chord = CHORDS[(this.#chord + CHORDS.length - 1) % CHORDS.length]
+    const step = this.#step++
+    const run = Math.min(1, Math.max(0, (this.#energy - 0.15) / 0.5))
+    if (run) {
+      const pitch = chord[RUN[step % RUN.length]] * (step % 16 < 8 ? 2 : 4)
+      this.#tone('triangle', pitch, pitch, at, 0.006, 0.42, 0.05 * run, 0, this.#echo)
+    }
+    const bass = Math.min(1, Math.max(0, (this.#energy - 0.45) / 0.35))
+    if (bass && step % 4 === 0) this.#tone('sine', chord[0] / 2, chord[0] / 2, at, 0.01, 0.5, 0.16 * bass)
   }
 
   pearl(streak: number) {
@@ -123,22 +156,27 @@ export class Sound {
     this.#tone('sine', 2500, 2260, now, 0.004, 0.3, 0.04, 0, this.#echo)
   }
 
-  /** echo is something new answering the ping. */
-  echo() {
-    this.#chime(1760, 0.12)
-    this.#chime(2217, 0.1, 0.09)
+  /** echo is something new answering the ping, from the left (-1) or the right (1), and fainter from further off. */
+  echo(side: number, distance: number) {
+    if (!this.#context) return
+    const from = this.#context.createStereoPanner()
+    from.pan.value = Math.max(-1, Math.min(1, side)) * 0.9
+    from.connect(this.#water)
+    const volume = 0.16 / (1 + distance * 0.02)
+    this.#chime(1760, volume, 0, from)
+    this.#chime(2217, volume * 0.85, 0.09, from)
   }
 
-  #chime(pitch: number, volume: number, wait = 0) {
+  #chime(pitch: number, volume: number, wait = 0, out: AudioNode = this.#water) {
     if (!this.#context) return
     const now = this.#context.currentTime + wait
-    this.#tone('sine', pitch, pitch, now, 0.005, 1.5, volume, 0, this.#echo)
-    this.#tone('sine', pitch * 2.76, pitch * 2.76, now, 0.005, 0.4, volume * 0.3, 0, this.#echo)
+    this.#tone('sine', pitch, pitch, now, 0.005, 1.5, volume, 0, this.#echo, out)
+    this.#tone('sine', pitch * 2.76, pitch * 2.76, now, 0.005, 0.4, volume * 0.3, 0, this.#echo, out)
   }
 
   #tone(
     type: OscillatorType, from: number, to: number, at: number, attack: number, length: number, volume: number, detune = 0,
-    echo?: AudioNode,
+    echo?: AudioNode, out: AudioNode = this.#water,
   ) {
     const context = this.#context!
     const oscillator = context.createOscillator()
@@ -150,7 +188,7 @@ export class Sound {
     gain.gain.setValueAtTime(0.0001, at)
     gain.gain.linearRampToValueAtTime(volume, at + attack)
     gain.gain.exponentialRampToValueAtTime(0.0001, at + length)
-    oscillator.connect(gain).connect(this.#water)
+    oscillator.connect(gain).connect(out)
     if (echo) gain.connect(echo)
     oscillator.start(at)
     oscillator.stop(at + length)

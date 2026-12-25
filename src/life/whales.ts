@@ -45,7 +45,8 @@ export class Whales implements Life {
     })
     this.#mother = newWhale(MOTHER, 1, -1, 55, start)
     this.#calf = newWhale(CALF, 0.44, -0.45, 24, this.#beside(this.#mother.body))
-    this.#herd = new Herd(scene, whaleShape(), living(WHALE_MOTION, { roughness: 0.3 }), 2, 150).as('humpback-whale')
+    this.#herd = new Herd(scene, whaleShape(), living(WHALE_MOTION, { roughness: 0.3 }), 2, 150)
+      .as('humpback-whale').casts()
   }
 
   /** beside is the calf's place, above its mother's flipper. */

@@ -183,7 +183,13 @@ export class Dolphin {
       // A pale rim, like light wrapping round wet skin, then the light from the waves above.
       shader.fragmentShader = SKIN_LIGHT + shader.fragmentShader.replace('#include <opaque_fragment>', `
           float rim = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0);
-          outgoingLight += vec3(0.25, 0.7, 0.9) * rim * 0.55;
+          outgoingLight += vec3(0.25, 0.7, 0.9) * rim * 0.4;
+          // The rainbow of a soap bubble, strongest where the skin turns away. It slides as the dolphin moves.
+          float facing = saturate(dot(normal, normalize(vViewPosition)));
+          float film = facing * 5.5 + vSkin.z * 0.9 + vSkin.y * 2.4 + uTravel * 0.8;
+          vec3 rainbow = 0.5 + 0.5 * cos(vec3(0.0, 2.1, 4.2) + film);
+          float sheen = 0.1 + 0.5 * smoothstep(0.1, 0.85, 1.0 - facing);
+          outgoingLight = mix(outgoingLight, outgoingLight * 0.45 + rainbow * 0.75, sheen);
           #ifdef USE_FOG
             // Here fogNear is the time, and the view matrix's second column is the world's up.
             float skinHeight = cameraPosition.y + vFogRay.y;

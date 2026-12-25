@@ -109,6 +109,11 @@ export class Book {
     this.#turnTo(this.#open)
   }
 
+  /** turn goes to the other tab. */
+  turn() {
+    this.#turnTo(this.#open === 'tricks' ? 'creatures' : 'tricks')
+  }
+
   /** turnTo shows the creatures or the tricks. */
   #turnTo(open: Part) {
     this.#open = open

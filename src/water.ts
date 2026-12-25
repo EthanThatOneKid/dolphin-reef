@@ -1,7 +1,9 @@
 import {
   AdditiveBlending, BackSide, BufferAttribute, DoubleSide, DynamicDrawUsage, Fog, InstancedBufferAttribute,
-  InstancedBufferGeometry, Mesh, PlaneGeometry, ShaderChunk, ShaderMaterial, SphereGeometry, Vector3, type Camera,
+  InstancedBufferGeometry, Mesh, PlaneGeometry, ShaderChunk, ShaderMaterial, SphereGeometry, Vector3, Vector4,
+  type Camera, type Texture,
 } from 'three'
+import { LAND, TILES } from '@/ground'
 
 /** SUN points at the sun. The shaders repeat it as a constant. */
 export const SUN = new Vector3(0.25, 0.44, 0.86).normalize()
@@ -14,6 +16,15 @@ export const sea = { time: { value: 0 }, under: { value: 1 } }
  * as it passes, and creatures go on glowing for a while.
  */
 export const ring = { from: new Vector3(), reach: 0 }
+
+/** Rings spreading over the surface: x, z, when they began, and how big the splash was. The oldest makes way. */
+const rings = Array.from({ length: 10 }, () => new Vector4(0, 0, -100, 0))
+let nextRing = 0
+
+/** spread starts a ring on the surface. Size 1 is a dolphin landing. */
+export function spread(x: number, z: number, size: number): void {
+  rings[nextRing++ % rings.length].set(x, z, sea.time.value, size)
+}
 
 /** All colours here are written as they appear on screen. */
 const GLSL = `
@@ -138,8 +149,8 @@ export function newBackdrop() {
   return dome
 }
 
-/** newSurface is the top of the water, seen from both sides. It follows the camera. */
-export function newSurface() {
+/** newSurface is the top of the water, seen from both sides. "land" is how high the ground is, for the foam. */
+export function newSurface(land: Texture) {
   const geometry = new PlaneGeometry(1400, 1400, 130, 130).rotateX(-Math.PI / 2)
   // Pull the points toward the middle, where the waves can be seen.
   const points = geometry.getAttribute('position') as BufferAttribute
@@ -148,7 +159,8 @@ export function newSurface() {
     points.setZ(i, Math.sign(points.getZ(i)) * Math.abs(points.getZ(i) / 700) ** 2.2 * 700)
   }
   const material = new ShaderMaterial({
-    side: DoubleSide, transparent: true, uniforms: { uTime: sea.time, uUnder: sea.under },
+    side: DoubleSide, transparent: true,
+    uniforms: { uTime: sea.time, uUnder: sea.under, uRings: { value: rings }, uLand: { value: land } },
     vertexShader: `uniform float uTime; varying vec3 vPoint;
       void main() {
         vec4 p = modelMatrix * vec4(position, 1.0);
@@ -157,7 +169,36 @@ export function newSurface() {
         vPoint = p.xyz;
         gl_Position = projectionMatrix * viewMatrix * p;
       }`,
-    fragmentShader: `uniform float uTime, uUnder; varying vec3 vPoint; ${GLSL}
+    fragmentShader: `uniform float uTime, uUnder; uniform vec4 uRings[${rings.length}]; uniform sampler2D uLand;
+      varying vec3 vPoint; ${GLSL}
+      // Rings bend the light in xy, and leave a little foam in z.
+      vec3 ringsAt(vec2 p) {
+        vec3 sum = vec3(0.0);
+        for (int i = 0; i < ${rings.length}; i++) {
+          float age = uTime - uRings[i].z, size = uRings[i].w;
+          if (age > 5.0) continue;
+          vec2 off = p - uRings[i].xy;
+          float gone = length(off), wide = 0.35 + age * 0.22;
+          float band = (gone - 0.5 - age * 2.6) / wide;
+          float fade = size * exp(-age * 0.75) * (1.0 - smoothstep(4.0, 5.0, age));
+          // A crest with smaller ones behind it.
+          float second = band + 3.0, third = band + 6.0;
+          float crests = exp(-band * band * 0.5) + 0.5 * exp(-second * second * 0.5) + 0.25 * exp(-third * third * 0.5);
+          sum.xy += off / max(gone, 0.1) * cos(band * 2.0) * crests * fade * 7.0;
+          sum.z += crests * fade * 0.8 + exp(-gone * gone / (0.6 + age * 4.0)) * fade * 0.5;
+        }
+        return sum;
+      }
+      // Foam runs up the shore and back, in broken lines.
+      float shoreFoam(vec2 p) {
+        float depth = -texture2D(uLand, ((p + ${LAND / 2}.0) / ${LAND}.0 * ${TILES}.0 + 0.5) / ${TILES + 1}.0).r;
+        if (depth > 3.5) return 0.0;
+        float torn = noise(p * 0.9 + uTime * 0.12) * 0.6 + noise(p * 2.7 - uTime * 0.2) * 0.4;
+        float lap = sin(uTime * 0.8 + noise(p * 0.07) * 9.0);
+        float edge = 1.0 - smoothstep(0.1, 1.5 + 0.7 * lap, depth);
+        float line = exp(-pow((depth - 2.7 + 0.6 * lap) * 2.6, 2.0));
+        return clamp(edge * (0.55 + torn * 0.8) + line * smoothstep(0.35, 0.65, torn) * 0.8, 0.0, 1.0);
+      }
       vec2 ripple(vec2 p) {
         vec2 g = vec2(0.0);
         float size = 1.0;
@@ -174,7 +215,9 @@ export function newSurface() {
         vec3 ray = vPoint - cameraPosition;
         float dist = length(ray);
         vec3 d = ray / dist;
-        vec2 g = ripple(vPoint.xz) / (1.0 + dist * 0.022);
+        vec3 rings = ringsAt(vPoint.xz);
+        vec2 g = ripple(vPoint.xz) / (1.0 + dist * 0.022) + rings.xy;
+        float foam = clamp(shoreFoam(vPoint.xz) + rings.z, 0.0, 1.0);
         if (uUnder > 0.5) {
           // Looking up: the sky shows through a bright round window, the rest mirrors the deep.
           vec3 n = normalize(vec3(g.x * 0.07, 1.0, g.y * 0.07));
@@ -186,6 +229,7 @@ export function newSurface() {
           float glare = max(dot(bent, SUN), 0.0);
           c += vec3(1.0, 0.95, 0.85) * pow(glare, 150.0);
           c = mix(c, vec3(0.95, 0.72, 1.0), pow(glare, 8.0) * 0.4);
+          c = mix(c, vec3(0.86, 0.98, 1.0), foam * 0.45);
           gl_FragColor = vec4(mix(c, waterColor(d), haze(dist, 1.0)), 0.93);
           return;
         }
@@ -199,6 +243,7 @@ export function newSurface() {
         body += vec3(0.5, 0.75, 0.6) * caustic(vPoint.xz * 0.22, uTime * 0.8) * 0.28;
         vec3 c = mix(body, skyColor(bounce), clamp(edge, 0.0, 0.85));
         c += vec3(1.0, 0.98, 0.85) * pow(max(dot(bounce, SUN), 0.0), 900.0) * 1.1;
+        c = mix(c, vec3(0.97, 1.0, 1.0), foam * 0.85);
         gl_FragColor = vec4(mix(c, vec3(0.74, 0.95, 1.0), haze(dist, 0.0)), 0.9);
       }`,
   })

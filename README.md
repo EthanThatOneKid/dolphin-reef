@@ -65,6 +65,7 @@ where ✕ deletes a world after asking.
 | --- | --- | --- | --- |
 | **Tilt** | Turn it like a steering wheel | Top edge toward you, or away | Hold the screen |
 | **Keyboard** | Left, right | Up, down | Space |
+| **Gamepad** | Left stick or cross | Left stick or cross | A or right trigger |
 | **Mouse or finger** | Point left or right | Point up or down | Hold |
 
 1. **Follow the pearls.** They lead round the reef.
@@ -84,6 +85,9 @@ where ✕ deletes a world after asking.
    Tap to swim on.
 
 Other keys: **E** sonar, **V** watch, **B** album, **C** make this way of holding it level, **M** sound, **F** full screen.
+
+Other gamepad buttons, by their Xbox names: **X** sonar, **Y** album, **Back** watch, **Start** dive in. In the album, **LB**
+and **RB** change the page and **B** closes it. Browsers need one click or key press before they play sound.
 
 ## On the back of the box
 

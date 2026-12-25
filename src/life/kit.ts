@@ -4,6 +4,7 @@ import {
 } from 'three'
 import type { Solids } from '@/solids'
 import { simpler } from '@/lod'
+import { castShadow } from '@/shadows'
 import { sea } from '@/water'
 
 /** Around is what an animal can notice, once per frame. */
@@ -79,6 +80,8 @@ export class Herd {
   #most: number
   /** How far off the middle of the view still counts as in it. */
   #widest = 0
+  /** Half the length and width of its shadow, if it has one. */
+  #shade: [long: number, wide: number] | undefined
 
   /** "range" is how far away it can still be seen: about 100 under water. */
   constructor(scene: Scene, geometry: BufferGeometry, material: MeshStandardMaterial, most: number, range = 100) {
@@ -106,6 +109,16 @@ export class Herd {
     return this
   }
 
+  /** casts gives each animal a soft shadow on the sand. Only for big ones: there is room for a few. */
+  casts(): this {
+    const { geometry } = this.mesh
+    geometry.computeBoundingBox()
+    const { min, max } = geometry.boundingBox!
+    // Fins and wings are thin at the ends.
+    this.#shade = [(max.z - min.z) / 2, (max.x - min.x) * 0.3]
+    return this
+  }
+
   begin(camera: PerspectiveCamera) {
     this.#near.count = 0
     if (this.#far) this.#far.count = 0
@@ -128,6 +141,7 @@ export class Herd {
     if (!census.on && square > 400 && Math.sqrt(square - ahead * ahead) > Math.max(0, ahead) * this.#widest + 12) return false
     matrix.compose(at, turn, ONE.setScalar(scale))
     batch.add(matrix, mood, color)
+    if (this.#shade) castShadow(at, turn, this.#shade[0] * scale, this.#shade[1] * scale)
     return true
   }
 
