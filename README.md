@@ -86,6 +86,7 @@ where ✕ deletes a world after asking.
 
 Other keys: **E** sonar, **V** watch, **B** album, **R** make this way of holding it level, **M** sound, **F** full screen,
 **O** settings. The buttons on screen show their keys too.
+Steering with the keys recenters by itself, until you tilt the device or move the mouse again.
 
 **Settings** can invert left and right, or up and down, for every way of steering. It also lists all the controls.
 

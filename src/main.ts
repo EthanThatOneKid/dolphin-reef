@@ -126,8 +126,8 @@ const keys = new Set<string>()
 /** "travel" is how far the mouse has moved. The click that starts the game shouldn't also steer. */
 let pressed: { x: number; y: number; at: number } | undefined
 const pointer = { x: 0, y: 0, down: false, travel: 0 }
-/** Which of tilt, pointer and gamepad steers: whichever moved last. */
-let steeredBy: 'tilt' | 'pointer' | 'pad' | undefined
+/** Which of tilt, pointer, gamepad and keys steers: whichever moved last. */
+let steeredBy: 'tilt' | 'pointer' | 'pad' | 'keys' | undefined
 let levelLean: number | undefined
 let tiltMark = { turn: 0, climb: 0 }
 const steering = { turn: 0, climb: 0 }
@@ -136,7 +136,15 @@ let started = false
 function readSteering(): Steering {
   const right = Number(keys.has('ArrowRight') || keys.has('KeyD')) - Number(keys.has('ArrowLeft') || keys.has('KeyA'))
   const up = Number(keys.has('ArrowUp') || keys.has('KeyW')) - Number(keys.has('ArrowDown') || keys.has('KeyS'))
-  if (right || up) return { turn: right, climb: up }
+  if (right || up) {
+    steeredBy = 'keys'
+    // However the device is held now is level, so that it doesn't pull the other way once the key is let go.
+    if (sensors.tilt) {
+      levelLean = leanOnScreen(sensors.tilt, screenAngle())
+      tiltMark = { ...steerFromTilt(sensors.tilt, screenAngle(), levelLean) }
+    }
+    return { turn: right, climb: up }
+  }
   if (pad.steers) {
     steeredBy = 'pad'
     if (sensors.tilt && levelLean !== undefined) tiltMark = { ...steerFromTilt(sensors.tilt, screenAngle(), levelLean) }
@@ -163,7 +171,7 @@ function movePointer(event: PointerEvent) {
 
 canvas.addEventListener('pointermove', (event) => {
   // A resting trackpad jitters, and a finger holding the screen to sprint wobbles while tilting.
-  const steady = steeredBy === 'tilt' || steeredBy === 'pad'
+  const steady = steeredBy === 'tilt' || steeredBy === 'pad' || steeredBy === 'keys'
   if (steady && (event.pointerType !== 'mouse' || Math.hypot(event.movementX, event.movementY) < 6)) return
   pointer.travel += Math.hypot(event.movementX, event.movementY)
   if (!started || event.pointerType === 'mouse' && pointer.travel < 60) return
@@ -176,7 +184,8 @@ canvas.addEventListener('pointerdown', (event) => {
   pointer.down = true
   pressed = { x: event.clientX, y: event.clientY, at: event.timeStamp }
   canvas.setPointerCapture(event.pointerId)
-  if (steeredBy !== 'tilt') {
+  // Someone steering with the keys clicks to sprint or for sonar, not to go where the mouse happens to be.
+  if (steeredBy !== 'tilt' && !(steeredBy === 'keys' && event.pointerType === 'mouse')) {
     steeredBy = 'pointer'
     movePointer(event)
   }

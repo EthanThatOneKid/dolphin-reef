@@ -55,6 +55,10 @@ const heading = (page) => page.evaluate(() => {
   const { yaw, pitch } = document.getElementById('sea').dataset
   return { yaw: Number(yaw), pitch: Number(pitch) }
 })
+const frames = (page, count) => page.evaluate((count) => new Promise((done) => {
+  const next = () => count-- > 0 ? requestAnimationFrame(next) : done()
+  next()
+}), count)
 // Keeps sending the reading, as a real sensor does: one sent before permission arrives is lost.
 const tilt = (page, beta, gamma) => page.evaluate(([beta, gamma]) => {
   clearInterval(window.fakeSensor)
@@ -80,6 +84,11 @@ try {
       return Number(dataset.yaw) < yaw - 0.25 && Number(dataset.pitch) > pitch + 0.2
     }, before)
     await phone.screenshot({ path: 'screenshots/phone-play.png' })
+    // An arrow key makes the way it is held now level.
+    const { level } = await phone.evaluate(() => ({ ...document.getElementById('sea').dataset }))
+    await phone.keyboard.down('ArrowUp')
+    await phone.waitForFunction((level) => document.getElementById('sea').dataset.level !== level, level)
+    await phone.keyboard.up('ArrowUp')
     await phone.evaluate(() => clearInterval(window.fakeSensor))
     // Nothing is in the album yet, so sonar always has something to find.
     await phone.getByRole('button', { name: 'Sonar' }).click()
@@ -152,6 +161,19 @@ try {
     await laptop.keyboard.up('ArrowLeft')
     assert.match(await laptop.evaluate(() => localStorage.getItem('dolphin-reef settings')), /"invertTurn":true/)
     await flip(false)
+    // The mouse rests far to the right. After a key is let go, it doesn't pull the dolphin back there.
+    await laptop.mouse.move(640, 300)
+    await laptop.mouse.move(1200, 300, { steps: 5 })
+    const pulled = await heading(laptop)
+    await laptop.waitForFunction((yaw) => Number(document.getElementById('sea').dataset.yaw) < yaw - 0.1, pulled.yaw)
+    await laptop.keyboard.down('ArrowLeft')
+    await frames(laptop, 15)
+    await laptop.keyboard.up('ArrowLeft')
+    await frames(laptop, 25)
+    const released = await heading(laptop)
+    await frames(laptop, 25)
+    const drift = Math.abs((await heading(laptop)).yaw - released.yaw)
+    assert.ok(drift < 0.1, `the mouse turned it by ${drift}`)
     await laptop.keyboard.press('e')
     await laptop.waitForFunction(() => document.querySelector('.mark:not([hidden])'))
     await laptop.screenshot({ path: 'screenshots/laptop-sonar.png' })

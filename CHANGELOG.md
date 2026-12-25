@@ -13,6 +13,8 @@ What changed for players, newest first. The game has no version numbers: every c
 
 ### Changed
 
+- Steering with the arrow keys or WASD recenters by itself, so the tilt or the mouse no longer pulls you back when you
+  let go. Tilt the device or move the mouse to steer with it again. ([#20])
 - Recenter is on **R** now. **C** still works. ([#20])
 - The game remembers when you turn the sound off. ([#20])
 
