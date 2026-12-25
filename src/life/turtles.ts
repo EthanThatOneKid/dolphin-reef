@@ -44,7 +44,8 @@ export class Turtles implements Life {
         phase: random() * 6, effort: 0.6, sweep: 0, nod: 0,
       }
     })
-    this.#herd = new Herd(scene, turtleShape(), living(TURTLE_MOTION, { roughness: 0.36 }), HOMES.length, 85).as('turtle')
+    this.#herd = new Herd(scene, turtleShape(), living(TURTLE_MOTION, { roughness: 0.36 }), HOMES.length, 85)
+      .as('turtle').casts()
   }
 
   /** pasture picks a place to graze near home. */

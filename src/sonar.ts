@@ -46,12 +46,22 @@ export function onScreen(at: Vector3, camera: PerspectiveCamera, edge: { x: numb
 }
 const seen = new Vector3()
 
+/** wayTo is the direction of a place from the camera: side from left (-1) to right (1), front from behind to ahead. */
+export function wayTo(at: Vector3, camera: PerspectiveCamera) {
+  const { x, z } = seen.copy(at).applyMatrix4(camera.matrixWorldInverse)
+  const away = Math.max(Math.hypot(x, z), 0.01)
+  return { side: x / away, front: -z / away }
+}
+
 type Mark = Echo & { element: HTMLElement; label: HTMLElement; heard: boolean }
 
 /** Sonar sends out a ring of light, and marks the creatures that are missing from the album. */
 export class Sonar {
-  /** onEcho is called when the ring reaches something new, and onSilence when there was nothing. */
-  onEcho?: () => void
+  /**
+   * onEcho is called when the ring reaches something new, with the way to it (see wayTo) and how far off it is.
+   * onSilence is called when there was nothing.
+   */
+  onEcho?: (side: number, front: number, distance: number) => void
   onSilence?: () => void
   #album: Album
   #layer: HTMLElement
@@ -128,13 +138,14 @@ export class Sonar {
   #show(mark: Mark, dolphin: Vector3, camera: PerspectiveCamera, dt: number, taken: { x: number; y: number }[]) {
     const { element, label, at } = mark
     if (!mark.heard && mark.distance > this.#age! * SPEED) return
+    const { clientWidth: width, clientHeight: height } = this.#layer
+    const { x, y, off } = onScreen(at, camera, { x: 1 - 64 / width, y: 1 - 64 / height })
     if (!mark.heard) {
       mark.heard = true
       element.hidden = false
-      this.onEcho?.()
+      const { side, front } = wayTo(at, camera)
+      this.onEcho?.(side, front, mark.distance)
     }
-    const { clientWidth: width, clientHeight: height } = this.#layer
-    const { x, y, off } = onScreen(at, camera, { x: 1 - 64 / width, y: 1 - 64 / height })
     const left = (x + 1) / 2 * width
     let top = (1 - y) / 2 * height
     if (off !== undefined) {

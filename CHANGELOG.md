@@ -12,6 +12,14 @@ What changed for players, newest first. The game has no version numbers: every c
 
   ![A school of hammerhead sharks seen from below](docs/hammerheads.jpg)
 
+- **Gamepads work.** Steer with the stick, sprint with A, call with X, and open the album with Y. ([#18])
+- A rainbow sheen on the dolphin and its pod, to match the name. ([#18])
+- Soft shadows on the sand under the dolphins, sharks, rays, turtles and whales. ([#18])
+- Rings spread over the water from every splash, and foam laps at the islands. ([#18])
+- A tiny pause and a buzz when you go through a hoop or land a good trick. iPhones have no buzz. ([#18])
+- **New sounds:** sonar is a run of water drops that come from the creature's side, fainter from further away and muffled
+  from behind. Hoops play a harp, and your pod whistles for a great landing. ([#18])
+- The music picks up a gentle dance beat as you build momentum. ([#18])
 - An icon for browser tabs and home screens, and a picture when you share a link. ([#15])
 
 ### Changed
@@ -72,3 +80,4 @@ The first day, from an empty sea to a living reef.
 [#14]: https://github.com/FartLabs/iridelphin/pull/14
 [#15]: https://github.com/FartLabs/iridelphin/pull/15
 [#17]: https://github.com/FartLabs/iridelphin/pull/17
+[#18]: https://github.com/FartLabs/iridelphin/pull/18

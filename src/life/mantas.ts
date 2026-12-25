@@ -58,7 +58,8 @@ export class Mantas implements Life {
         { journey: loopOf([[-40, -13, 100], [10, -13, 96], [30, -14, 120], [-20, -12, 135], [-50, -13, 120]]) },
       ),
     ]
-    this.#herd = new Herd(scene, mantaShape(), living(MANTA_MOTION, { roughness: 0.26 }), this.#mantas.length).as('manta-ray')
+    this.#herd = new Herd(scene, mantaShape(), living(MANTA_MOTION, { roughness: 0.26 }), this.#mantas.length)
+      .as('manta-ray').casts()
   }
 
   update(around: Around) {

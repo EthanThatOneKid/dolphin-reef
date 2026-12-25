@@ -138,6 +138,24 @@ try {
     await laptop.screenshot({ path: 'screenshots/laptop-watch.png' })
     await laptop.keyboard.press('v')
     await laptop.locator('#hud').waitFor()
+    // A made-up gamepad: the stick steers, and Y opens the album and closes it again.
+    const gamepad = (held, x = 0) => laptop.evaluate(([held, x]) => {
+      const buttons = Array.from({ length: 17 }, (_, i) => ({ pressed: held.includes(i) }))
+      const pad = { index: 0, connected: true, mapping: 'standard', axes: [x, 0], buttons }
+      navigator.getGamepads = () => [pad]
+    }, [held, x])
+    await gamepad([])
+    const straight = await heading(laptop)
+    await gamepad([], -1)
+    await laptop.waitForFunction((yaw) => Number(document.getElementById('sea').dataset.yaw) > yaw + 0.25, straight.yaw)
+    for (const open of [true, false]) {
+      await gamepad([])
+      // Long enough for the game to see that the button was let go.
+      await laptop.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
+      await gamepad([3])
+      await laptop.waitForFunction((open) => document.getElementById('album').open === open, open)
+    }
+    await gamepad([])
     await laptop.keyboard.press('b')
     await laptop.getByRole('button', { name: 'Tricks 0/12' }).click()
     await laptop.waitForFunction(() => document.querySelectorAll('.pages .tricks canvas').length === 12)
