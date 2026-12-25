@@ -31,7 +31,7 @@ a whole living sea of it.
 | ![Moon jellies drifting over the reef](docs/jellies.jpg) **Drift.** Moon jellies pulse with the current, and your wake pushes them aside. | ![A surfer on a turquoise wave](docs/surf.jpg) **Come up for air.** Gulls follow the pod, and surfers wait their turn for a wave. |
 | ![Ammonites over the coral](docs/ammonites.jpg) **Go back in time.** Ammonites have been gone for 66 million years. Not here. | ![A humpback whale and her calf](docs/whale.jpg) **Find the giants.** A humpback and her calf travel the outer reef. |
 
-## Find all 55
+## More than 50 to find
 
 ![The album, with found creatures in colour and the rest as silhouettes](docs/album.jpg)
 
