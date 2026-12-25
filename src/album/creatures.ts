@@ -36,6 +36,7 @@ export const PAGES: readonly Page[] = [
     { id: 'stingray', name: 'Blue-spotted stingray', rarity: 'uncommon', hint: 'Two eyes in the sand.', above: true, fact: 'It buries itself by flapping sand over its back.' },
     { id: 'eagle-ray', name: 'Spotted eagle ray', rarity: 'rare', hint: 'Stars on its back. Sometimes it flies.', fact: 'It leaps clear of the water, and nobody is sure why.' },
     { id: 'manta-ray', name: 'Manta ray', rarity: 'rare', hint: 'Turns somersaults near the kelp.', fact: 'It loops the loop to stay inside a cloud of plankton while it feeds.' },
+    { id: 'hammerhead-shark', name: 'Hammerhead shark', rarity: 'rare', hint: 'A slow parade with very wide faces.', above: true, fact: 'Its wide head can feel the faint electricity of a ray hiding under the sand.' },
     { id: 'tiger-shark', name: 'Tiger shark', rarity: 'legendary', hint: 'Stripes, on a long slow patrol.', fact: 'Its stripes fade as it grows old. It tends to steer clear of dolphins in a group.' },
     { id: 'humpback-whale', name: 'Humpback whale', rarity: 'legendary', hint: 'Follow the outer reef and look for a spout.', fact: 'A calf stays close beside its mother, and drinks hundreds of litres of milk a day.' },
   ] },

@@ -9,13 +9,13 @@ const NAME = 'Iridelphin'
 const PICTURES = [
   {
     file: 'docs/cover.jpg', width: 1600, height: 900, title: 150, base: 190, label: 27, fov: 52, shift: [0, 0],
-    labels: ['Tilt to swim', '54 creatures to find', 'Flips, rolls and hoops', 'Plays in your browser'],
+    labels: ['Tilt to swim', '55 creatures to find', 'Flips, rolls and hoops', 'Plays in your browser'],
   },
   // Shown small, so there are fewer words, and everything is larger. The leap moves aside for them.
   {
     file: 'public/og.jpg', width: 1200, height: 630, title: 140, base: 180, label: 36, fov: 41,
     shift: [225, -34], stacked: true,
-    labels: ['Tilt to swim', '54 creatures to find', 'Free in your browser'],
+    labels: ['Tilt to swim', '55 creatures to find', 'Free in your browser'],
   },
 ]
 const only = process.argv[2]

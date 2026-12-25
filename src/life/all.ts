@@ -3,6 +3,7 @@ import { Cephalopods } from '@/life/cephalopods'
 import { Dwellers } from '@/life/dwellers'
 import { FlyingFish } from '@/life/flyers'
 import { Gulls } from '@/life/gulls'
+import { Hammerheads } from '@/life/hammerheads'
 import { Jellies } from '@/life/jellies'
 import { Kelp } from '@/life/kelp'
 import type { Life } from '@/life/kit'
@@ -21,6 +22,10 @@ import type { Solids } from '@/solids'
 export function newLife(scene: Scene, random: () => number, solids: Solids, onCry: () => void): Life[] {
   const gulls = new Gulls(scene, random)
   gulls.onCry = onCry
-  const below = [Kelp, Seahorses, Shells, Dwellers, Rays, Sharks, Wanderers, Jellies, FlyingFish, Shoals, Cephalopods, Shellfish, Starfish]
+  // New species go last: they all share the dice, so anywhere else would change what comes after.
+  const below = [
+    Kelp, Seahorses, Shells, Dwellers, Rays, Sharks, Wanderers, Jellies, FlyingFish, Shoals, Cephalopods, Shellfish,
+    Starfish, Hammerheads,
+  ]
   return [gulls, new Surfers(scene, random), ...below.map((Species) => new Species(scene, random, solids))]
 }
