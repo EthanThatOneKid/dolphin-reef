@@ -84,9 +84,13 @@ where ✕ deletes a world after asking.
 9. **Rest.** Press **Watch** and put your feet up: the reef goes about its day, one animal after another.
    Tap to swim on.
 
-Other keys: **E** sonar, **V** watch, **B** album, **C** make this way of holding it level, **M** sound, **F** full screen.
+Other keys: **E** sonar, **V** watch, **B** album, **R** make this way of holding it level, **M** sound, **F** full screen,
+**O** settings. The buttons on screen show their keys too.
+Steering with the keys recenters by itself, until you tilt the device or move the mouse again.
 
-Other gamepad buttons, by their Xbox names: **X** sonar, **Y** album, **Back** watch, **Start** dive in. In the album, **LB**
+**Settings** can invert left and right, or up and down, for every way of steering. It also lists all the controls.
+
+Other gamepad buttons, by their Xbox names: **X** sonar, **Y** album, **Back** watch, **Start** dive in, then settings. In the album, **LB**
 and **RB** change the page and **B** closes it. Browsers need one click or key press before they play sound.
 
 ## Play offline

@@ -5,6 +5,7 @@ import {
 import { Album } from '@/album/album'
 import { Book } from '@/album/book'
 import { Ambient } from '@/ambient'
+import { commandForButton, commandForKey, type CommandId } from '@/controls'
 import type { DevPanel } from '@/dev'
 import { CREATURES, WORTH } from '@/album/creatures'
 import { Portraits } from '@/album/portraits'
@@ -20,6 +21,8 @@ import { layOut } from '@/layout'
 import { census, type Around } from '@/life/kit'
 import { newLife } from '@/life/all'
 import { screenAngle, Sensors } from '@/sensors'
+import { invert, loadSettings, saveSettings, type Settings } from '@/settings'
+import { labelButtons, SettingsPanel } from '@/settings-panel'
 import { castShadow, settleShadows } from '@/shadows'
 import { Solids } from '@/solids'
 import { Sharpness } from '@/sharpness'
@@ -99,6 +102,11 @@ const book = new Book(album, portraits, best)
 const sensors = new Sensors()
 const pad = new Pad()
 const sound = new Sound()
+const settings = loadSettings(shelf())
+const panel = new SettingsPanel(settings, change)
+labelButtons()
+if (!settings.sound) sound.toggle()
+find('sound').ariaPressed = String(sound.on)
 const sonar = new Sonar(album, find('marks'))
 const ambient = new Ambient(album, solids)
 const swimmer = { ...newSwimmer(), ...saved?.at }
@@ -118,8 +126,8 @@ const keys = new Set<string>()
 /** "travel" is how far the mouse has moved. The click that starts the game shouldn't also steer. */
 let pressed: { x: number; y: number; at: number } | undefined
 const pointer = { x: 0, y: 0, down: false, travel: 0 }
-/** Which of tilt, pointer and gamepad steers: whichever moved last. */
-let steeredBy: 'tilt' | 'pointer' | 'pad' | undefined
+/** Which of tilt, pointer, gamepad and keys steers: whichever moved last. */
+let steeredBy: 'tilt' | 'pointer' | 'pad' | 'keys' | undefined
 let levelLean: number | undefined
 let tiltMark = { turn: 0, climb: 0 }
 const steering = { turn: 0, climb: 0 }
@@ -128,7 +136,15 @@ let started = false
 function readSteering(): Steering {
   const right = Number(keys.has('ArrowRight') || keys.has('KeyD')) - Number(keys.has('ArrowLeft') || keys.has('KeyA'))
   const up = Number(keys.has('ArrowUp') || keys.has('KeyW')) - Number(keys.has('ArrowDown') || keys.has('KeyS'))
-  if (right || up) return { turn: right, climb: up }
+  if (right || up) {
+    steeredBy = 'keys'
+    // However the device is held now is level, so that it doesn't pull the other way once the key is let go.
+    if (sensors.tilt) {
+      levelLean = leanOnScreen(sensors.tilt, screenAngle())
+      tiltMark = { ...steerFromTilt(sensors.tilt, screenAngle(), levelLean) }
+    }
+    return { turn: right, climb: up }
+  }
   if (pad.steers) {
     steeredBy = 'pad'
     if (sensors.tilt && levelLean !== undefined) tiltMark = { ...steerFromTilt(sensors.tilt, screenAngle(), levelLean) }
@@ -155,7 +171,7 @@ function movePointer(event: PointerEvent) {
 
 canvas.addEventListener('pointermove', (event) => {
   // A resting trackpad jitters, and a finger holding the screen to sprint wobbles while tilting.
-  const steady = steeredBy === 'tilt' || steeredBy === 'pad'
+  const steady = steeredBy === 'tilt' || steeredBy === 'pad' || steeredBy === 'keys'
   if (steady && (event.pointerType !== 'mouse' || Math.hypot(event.movementX, event.movementY) < 6)) return
   pointer.travel += Math.hypot(event.movementX, event.movementY)
   if (!started || event.pointerType === 'mouse' && pointer.travel < 60) return
@@ -168,7 +184,8 @@ canvas.addEventListener('pointerdown', (event) => {
   pointer.down = true
   pressed = { x: event.clientX, y: event.clientY, at: event.timeStamp }
   canvas.setPointerCapture(event.pointerId)
-  if (steeredBy !== 'tilt') {
+  // Someone steering with the keys clicks to sprint or for sonar, not to go where the mouse happens to be.
+  if (steeredBy !== 'tilt' && !(steeredBy === 'keys' && event.pointerType === 'mouse')) {
     steeredBy = 'pointer'
     movePointer(event)
   }
@@ -187,13 +204,20 @@ for (const type of ['pointerup', 'pointercancel'] as const) {
 }
 canvas.addEventListener('contextmenu', (event) => event.preventDefault())
 
-const actions: Record<string, () => void> = { KeyB: openBook, KeyC: recenter, KeyM: toggleSound, KeyF: toggleFullScreen, Backquote: toggleDev, KeyE: ping, KeyV: watch }
+const actions: Record<CommandId, () => unknown> = {
+  sonar: ping, watch, book: openBook, center: recenter, sound: () => change('sound'), full: toggleFullScreen, settings: openSettings,
+}
+/** opened is the album or the settings, whichever is on screen. The game waits meanwhile. */
+const opened = () => [book, panel].find(({ open }) => open)
 addEventListener('keydown', (event) => {
   // Typing in the developer panel.
   if (event.target instanceof HTMLInputElement) return
   if (event.ctrlKey || event.metaKey || event.altKey) return
-  if (book.open) {
-    if (event.code === 'KeyB') book.close()
+  const command = commandForKey(event.code)
+  const dialog = opened()
+  if (dialog) {
+    // The key that opened it closes it again.
+    if (!event.repeat && command === (dialog === book ? 'book' : 'settings')) dialog.close()
     return
   }
   if (watching) {
@@ -201,7 +225,10 @@ addEventListener('keydown', (event) => {
     if (!event.repeat) stopWatching()
     return
   }
-  if (!event.repeat && started) actions[event.code]?.()
+  if (!event.repeat && started) {
+    if (command) actions[command]()
+    else if (event.code === 'Backquote') void toggleDev()
+  }
   keys.add(event.code)
   if (event.code.startsWith('Arrow') || event.code === 'Space' && started) event.preventDefault()
 })
@@ -220,24 +247,26 @@ addEventListener('gamepadconnected', ({ gamepad }) => {
 function usePad(now: number) {
   pad.read(now / 1000)
   const { hit, step } = pad
-  if (book.open || !started) {
-    const menu = find(book.open ? 'album' : 'intro')
-    if (book.open && (hit.has('B') || hit.has('Y'))) return book.close()
+  const dialog = opened()
+  if (dialog || !started) {
+    const menu = find(book.open ? 'album' : panel.open ? 'options' : 'intro')
+    if (dialog && (hit.has('B') || hit.has(book.open ? 'Y' : 'Start'))) return dialog.close()
     if (book.open && (hit.has('LB') || hit.has('RB'))) return book.turn()
     if (step) moveFocus(menu, step)
     if (!hit.has('A') && !hit.has('Start')) return
     const chosen = document.activeElement
     if (chosen instanceof HTMLButtonElement && menu.contains(chosen)) chosen.click()
-    else if (!book.open) find('dive').click()
+    else if (!dialog) find('dive').click()
     return
   }
   if (watching) {
     if (hit.size) stopWatching()
     return
   }
-  if (hit.has('X')) ping()
-  if (hit.has('Y')) openBook()
-  if (hit.has('Back')) watch()
+  for (const button of hit) {
+    const command = commandForButton(button)
+    if (command) return void actions[command]()
+  }
 }
 
 /** Seconds left of nearly standing still. */
@@ -276,6 +305,21 @@ function openBook() {
   keys.clear()
   pointer.down = false
   book.show()
+}
+
+function openSettings() {
+  keys.clear()
+  pointer.down = false
+  panel.show()
+}
+
+/** change turns one of the settings on or off, and remembers it. */
+function change(key: keyof Settings) {
+  settings[key] = !settings[key]
+  saveSettings(settings, shelf())
+  if (key !== 'sound') return
+  sound.toggle()
+  find('sound').ariaPressed = String(sound.on)
 }
 
 // --- Sonar and watching ------------------------------------------------------
@@ -364,11 +408,6 @@ function switchWorld() {
   location.reload()
 }
 
-function toggleSound() {
-  sound.toggle()
-  find('sound').setAttribute('aria-pressed', String(sound.on))
-}
-
 async function toggleFullScreen() {
   try {
     if (document.fullscreenElement) return await document.exitFullscreen()
@@ -380,9 +419,7 @@ async function toggleFullScreen() {
   }
 }
 
-for (const [id, action] of [
-  ['sonar', ping], ['watch', watch], ['book', openBook], ['switch', switchWorld], ['center', recenter], ['sound', toggleSound], ['full', toggleFullScreen],
-] as const) {
+for (const [id, action] of Object.entries({ ...actions, switch: switchWorld })) {
   find(id).addEventListener('click', () => {
     void action()
     // Give Space back to sprinting.
@@ -390,6 +427,7 @@ for (const [id, action] of [
   })
 }
 
+find('setup').addEventListener('click', openSettings)
 offerInstall(find('install'), find('keep'))
 saveOffline(() => !started)
 
@@ -564,7 +602,7 @@ const around: Around = {
 }
 
 function play(dt: number) {
-  const asked = started ? readSteering() : { turn: Math.sin(sea.time.value * 0.3) * 0.25, climb: Math.sin(sea.time.value * 0.5) * 0.12 }
+  const asked = started ? invert(readSteering(), settings) : { turn: Math.sin(sea.time.value * 0.3) * 0.25, climb: Math.sin(sea.time.value * 0.5) * 0.12 }
   const quick = 1 - Math.exp(-tuning.steering.quickness * dt)
   steering.turn += (asked.turn - steering.turn) * quick
   steering.climb += (asked.climb - steering.climb) * quick
@@ -664,7 +702,7 @@ function react(event: SwimEvent) {
     } else sound.cheer(2 + Math.abs(flips) + Math.abs(rolls))
     // Holding up to leap makes backflips come by themselves. The rest need telling.
     justBackflips = flips > 0 && !rolls ? justBackflips + 1 : 0
-    if (justBackflips === 2) later('In the air, steer down for a frontflip, or left or right to roll', 2.8)
+    if (justBackflips === 2) later(`In the air, steer ${settings.invertClimb ? 'up' : 'down'} for a frontflip, or left or right to roll`, 2.8)
   } else if (event.peak > 4) say(`${event.peak.toFixed(1)} metres up!`, 1.6)
 }
 
@@ -735,8 +773,8 @@ renderer.setAnimationLoop((now) => {
   const elapsed = (now - last) / 1000
   last = now
   usePad(now)
-  // The reef holds its breath while the album is open.
-  if (book.open) return
+  // The reef holds its breath while the album or the settings are open.
+  if (opened()) return
   if (sharpness.frame(elapsed)) resize()
   const dt = Math.min(Math.max(elapsed, 0), 0.05) * tuning.game.speed * (still > 0 ? 0.06 : 1)
   still -= elapsed

@@ -3,6 +3,21 @@
 What changed for players, newest first. The game has no version numbers: every change goes live at
 [iridelphin.fartlabs.org](https://iridelphin.fartlabs.org/) when it is merged, so changes are listed by day.
 
+## 2026-12-25
+
+### Added
+
+- **Settings.** Invert left and right, or up and down, for every way of steering. Open them from the menu, with
+  **O**, or with Start on a gamepad. They also list all the controls, and are remembered for next time. ([#20])
+- The buttons on screen show their keys. ([#20])
+
+### Changed
+
+- Steering with the arrow keys or WASD recenters by itself, so the tilt or the mouse no longer pulls you back when you
+  let go. Tilt the device or move the mouse to steer with it again. ([#20])
+- Recenter is on **R** now. **C** still works. ([#20])
+- The game remembers when you turn the sound off. ([#20])
+
 ## 2026-12-24
 
 ### Added
@@ -83,3 +98,4 @@ The first day, from an empty sea to a living reef.
 [#17]: https://github.com/FartLabs/iridelphin/pull/17
 [#18]: https://github.com/FartLabs/iridelphin/pull/18
 [#19]: https://github.com/FartLabs/iridelphin/pull/19
+[#20]: https://github.com/FartLabs/iridelphin/pull/20
