@@ -284,7 +284,7 @@ function ping() {
   if (at.y > -0.5) return say('Sonar only works under water', 2)
   if (sonar.ping(at)) sound.sonar()
 }
-sonar.onEcho = (side, distance) => sound.echo(side, distance)
+sonar.onEcho = (side, front, distance) => sound.echo(side, front, distance)
 sonar.onSilence = () => {
   if (album.found.size < CREATURES.size) say('Nothing new near here. Try somewhere else.', 3)
 }
@@ -586,7 +586,7 @@ function play(dt: number) {
     points += worth
     boost(swimmer, 0.25)
     bubbles.burst(at.x, at.y, at.z, 24, 5, swimmer.airborne)
-    sound.cheer(3)
+    sound.harp()
     impact(tuning.feel.hoopPause, 0.45)
     say(`Through the hoop +${worth}`, 1.6)
   }
@@ -654,9 +654,10 @@ function react(event: SwimEvent) {
     best.set(name, Math.max(worth, best.get(name) ?? 0))
     points += worth
     say(`${fresh ? 'New trick! ' : ''}${name}${threaded ? ` through ${threaded > 1 ? `${threaded} hoops` : 'the hoop'}` : ''} +${worth}`, 2.6)
-    sound.cheer(2 + Math.abs(event.trick.flips) + Math.abs(event.trick.rolls))
-    if (worth >= 500) sound.call()
-    if (worth >= tuning.feel.goodLanding) impact(tuning.feel.landingPause, 0.75)
+    if (worth >= tuning.feel.goodLanding) {
+      sound.applause()
+      impact(tuning.feel.landingPause, 0.75)
+    } else sound.cheer(2 + Math.abs(flips) + Math.abs(rolls))
     // Holding up to leap makes backflips come by themselves. The rest need telling.
     justBackflips = flips > 0 && !rolls ? justBackflips + 1 : 0
     if (justBackflips === 2) later('In the air, steer down for a frontflip, or left or right to roll', 2.8)

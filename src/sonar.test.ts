@@ -2,7 +2,7 @@ import { PerspectiveCamera, Quaternion, Scene, SphereGeometry, Vector3 } from 't
 import { afterEach, describe, expect, it } from 'vitest'
 import { Album } from '@/album/album'
 import { census, Herd, living } from '@/life/kit'
-import { echoes, onScreen, RANGE } from '@/sonar'
+import { echoes, onScreen, RANGE, wayTo } from '@/sonar'
 
 const edge = { x: 0.9, y: 0.9 }
 const camera = new PerspectiveCamera(60, 1.5, 0.1, 900)
@@ -28,6 +28,12 @@ describe('onScreen', () => {
     expect(onScreen(new Vector3(-0.5, 1, 30), camera, edge).x).toBeCloseTo(-0.9)
     expect(onScreen(new Vector3(0, 0, 30), camera, edge).x).toBeCloseTo(0.9)
   })
+})
+
+it('wayTo tells left from right and ahead from behind', () => {
+  expect(wayTo(new Vector3(0, 5, -20), camera)).toEqual({ side: expect.closeTo(0), front: expect.closeTo(1) })
+  expect(wayTo(new Vector3(0, 0, 20), camera)).toEqual({ side: expect.closeTo(0), front: expect.closeTo(-1) })
+  expect(wayTo(new Vector3(-20, 0, 0), camera)).toEqual({ side: expect.closeTo(-1), front: expect.closeTo(0) })
 })
 
 describe('echoes', () => {
