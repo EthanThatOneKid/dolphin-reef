@@ -92,6 +92,10 @@ Other keys: **E** sonar, **V** watch, **B** album, **C** make this way of holdin
   turbines, aurora and lens flare.
 - **Pictures:** the ones on this page are from the game.
 
+## What's new
+
+New creatures, tricks and fixes are in the [changelog](CHANGELOG.md).
+
 ## Build it yourself
 
 ```sh
