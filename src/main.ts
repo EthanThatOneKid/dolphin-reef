@@ -15,6 +15,7 @@ import { chartFloor, floorAt, seeded } from '@/ground'
 import { moveFocus, Pad } from '@/gamepad'
 import { buzz } from '@/haptics'
 import { Hoops } from '@/hoops'
+import { offerInstall, saveOffline } from '@/install'
 import { layOut } from '@/layout'
 import { census, type Around } from '@/life/kit'
 import { newLife } from '@/life/all'
@@ -388,6 +389,9 @@ for (const [id, action] of [
     find(id).blur()
   })
 }
+
+offerInstall(find('install'), find('keep'))
+saveOffline(() => !started)
 
 find('dive').addEventListener('click', () => {
   started = true
