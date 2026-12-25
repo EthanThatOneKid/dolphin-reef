@@ -2,13 +2,58 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <title>Iridelphin</title>
-    <meta name="description" content="Tilt your device to swim a dolphin through a glossy, mid-2000s reef." />
+    <title>Iridelphin: a free dolphin game in your browser</title>
+    <meta name="description" content="Swim, leap and flip as a dolphin in a glossy, mid-2000s sea. Steer by tilting your phone, find 54 sea creatures and share your world. Free, nothing to install." />
+    <!-- Every world has its own address, but they are all this one page. -->
+    <link rel="canonical" href="https://iridelphin.fartlabs.org/" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#0a8fd0" />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Iridelphin" />
+    <meta property="og:title" content="Iridelphin" />
+    <meta property="og:description" content="A Frutiger Aero ocean, and you are the dolphin. Free, in your browser." />
+    <meta property="og:url" content="https://iridelphin.fartlabs.org/" />
+    <meta property="og:image" content="https://iridelphin.fartlabs.org/og.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Iridelphin: dolphins leaping through a green hoop above a bright blue sea" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": ["VideoGame", "WebApplication"],
+        "name": "Iridelphin",
+        "url": "https://iridelphin.fartlabs.org/",
+        "image": "https://iridelphin.fartlabs.org/og.jpg",
+        "description": "Swim, leap and flip as a dolphin in a glossy, mid-2000s sea. Steer by tilting your phone, find 54 sea creatures and share your world. Free, nothing to install.",
+        "applicationCategory": "GameApplication",
+        "operatingSystem": "Any",
+        "browserRequirements": "Requires JavaScript and WebGL 2",
+        "gamePlatform": "Web browser",
+        "playMode": "SinglePlayer",
+        "inLanguage": "en",
+        "isAccessibleForFree": true,
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "publisher": { "@type": "Organization", "name": "FartLabs", "url": "https://fartlabs.org/" }
+      }
+    </script>
   </head>
   <body>
     <canvas id="sea" aria-label="A dolphin swimming through a reef"></canvas>
+
+    <noscript>
+      <style>
+        #intro { display: none; }
+        #plain { position: fixed; inset: 0; margin: auto; width: min(420px, 90vw); height: fit-content; padding: 20px; }
+      </style>
+      <p id="plain" class="glass">Iridelphin is a free browser game set in a Frutiger Aero ocean, and you are the
+        dolphin. It needs JavaScript to run. <a href="https://fartlabs.org/iridelphin">Read about the game</a></p>
+    </noscript>
 
     <section id="intro" class="glass">
       <h1>Iridelphin</h1>

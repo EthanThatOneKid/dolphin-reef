@@ -1,0 +1,14 @@
+{
+  "name": "Iridelphin",
+  "short_name": "Iridelphin",
+  "description": "A free browser game: swim, leap and flip as a dolphin in a glossy, mid-2000s sea.",
+  "start_url": "./",
+  "display": "browser",
+  "background_color": "#0a8fd0",
+  "theme_color": "#0a8fd0",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

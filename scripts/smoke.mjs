@@ -2,20 +2,20 @@
 // Needs `npm run build` first, and Playwright (CI installs it).
 // Pass "phone" or "laptop" to run only that half.
 import assert from 'node:assert/strict'
-import { mkdir, readFile } from 'node:fs/promises'
+import { access, mkdir, readFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { extname, join } from 'node:path'
 import { chromium } from 'playwright'
 
 const only = process.argv[2]
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' }
 const server = createServer(async (request, response) => {
   const path = new URL(request.url, 'http://x').pathname
   try {
     const file = await readFile(join('dist', path === '/' ? 'index.html' : path))
     response.setHeader('content-type', TYPES[extname(path)] ?? 'text/html').end(file)
   } catch {
-    response.writeHead(path === '/favicon.ico' ? 204 : 404).end()
+    response.writeHead(404).end()
   }
 })
 await new Promise((ready) => server.listen(0, '127.0.0.1', ready))
@@ -23,6 +23,23 @@ await mkdir('screenshots', { recursive: true })
 
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 const errors = []
+
+/** Everything the page's head names has to be there: browsers do not say when an icon or a preview is missing. */
+async function checkHead() {
+  const page = await readFile('dist/index.html', 'utf8')
+  const home = page.match(/rel="canonical" href="([^"]+)"/)[1]
+  const links = [...page.matchAll(/rel="(?:icon|apple-touch-icon|manifest)" href="([^"]+)"/g)].map((match) => match[1])
+  assert.equal(links.length, 4)
+  const { icons } = JSON.parse(await readFile('dist/site.webmanifest', 'utf8'))
+  const preview = page.match(/og:image" content="([^"]+)"/)[1]
+  assert.ok(preview.startsWith(home))
+  for (const file of [...links, ...icons.map(({ src }) => src), preview.slice(home.length)]) {
+    await access(join('dist', file))
+  }
+  const about = JSON.parse(page.match(/ld\+json">([^]+?)<\/script>/)[1])
+  assert.equal(about.url, home)
+  assert.equal(about.description, page.match(/name="description" content="([^"]+)"/)[1])
+}
 
 async function open(width, height, isMobile, address = '') {
   const page = await browser.newPage({ viewport: { width, height }, isMobile, hasTouch: isMobile })
@@ -47,6 +64,7 @@ const tilt = (page, beta, gamma) => page.evaluate(([beta, gamma]) => {
 }, [beta, gamma])
 
 try {
+  await checkHead()
   if (only !== 'laptop') {
     const phone = await open(390, 844, true, '?seed=2007')
     await phone.screenshot({ path: 'screenshots/phone-intro.png' })
