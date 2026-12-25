@@ -12,6 +12,7 @@ What changed for players, newest first. The game has no version numbers: every c
 
   ![A school of hammerhead sharks seen from below](docs/hammerheads.jpg)
 
+- **Play offline.** The game saves itself on your first visit, and can be installed like an app. ([#19])
 - **Gamepads work.** Steer with the stick, sprint with A, call with X, and open the album with Y. ([#18])
 - A rainbow sheen on the dolphin and its pod, to match the name. ([#18])
 - Soft shadows on the sand under the dolphins, sharks, rays, turtles and whales. ([#18])
@@ -81,3 +82,4 @@ The first day, from an empty sea to a living reef.
 [#15]: https://github.com/FartLabs/iridelphin/pull/15
 [#17]: https://github.com/FartLabs/iridelphin/pull/17
 [#18]: https://github.com/FartLabs/iridelphin/pull/18
+[#19]: https://github.com/FartLabs/iridelphin/pull/19

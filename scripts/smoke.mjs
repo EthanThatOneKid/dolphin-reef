@@ -151,7 +151,9 @@ try {
     for (const open of [true, false]) {
       await gamepad([])
       // Long enough for the game to see that the button was let go.
-      await laptop.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
+      await laptop.evaluate(() => new Promise((done) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => done()))
+      }))
       await gamepad([3])
       await laptop.waitForFunction((open) => document.getElementById('album').open === open, open)
     }
@@ -165,6 +167,13 @@ try {
     await laptop.getByRole('button', { name: `Resume world ${seed}` }).waitFor()
     assert.equal(new URL(laptop.url()).searchParams.get('seed'), seed)
     await laptop.screenshot({ path: 'screenshots/laptop-worlds.png' })
+    // Saved on the first visit, so without internet the same world opens again.
+    await laptop.evaluate(() => navigator.serviceWorker.ready.then(() => undefined))
+    await laptop.context().setOffline(true)
+    await laptop.reload()
+    await laptop.getByRole('button', { name: `Resume world ${seed}` }).waitFor()
+    await laptop.waitForFunction(() => document.getElementById('sea').dataset.yaw)
+    await laptop.context().setOffline(false)
     // Deleting asks first. Without any world left, a new one is made up.
     await laptop.getByRole('button', { name: `Delete world ${seed}` }).click()
     await laptop.getByRole('button', { name: 'Keep' }).click()

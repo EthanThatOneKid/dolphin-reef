@@ -89,6 +89,15 @@ Other keys: **E** sonar, **V** watch, **B** album, **C** make this way of holdin
 Other gamepad buttons, by their Xbox names: **X** sonar, **Y** album, **Back** watch, **Start** dive in. In the album, **LB**
 and **RB** change the page and **B** closes it. Browsers need one click or key press before they play sound.
 
+## Play offline
+
+The first visit saves the whole game, about 1 MB, so it opens again without internet.
+
+- **Computer and Android:** press **Install to play offline** in the menu, where the browser shows it (Chrome and Edge do).
+- **iPhone and iPad:** in Safari, tap **Share**, then **Add to Home Screen**. It keeps its own worlds, apart from Safari's.
+
+New versions arrive by themselves the next time you open the game with internet.
+
 ## On the back of the box
 
 - **Needs:** a browser with WebGL 2. Tilt needs a device with a motion sensor, and HTTPS or `localhost`.
