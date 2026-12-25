@@ -7,6 +7,11 @@ What changed for players, newest first. The game has no version numbers: every c
 
 ### Added
 
+- **Hammerhead sharks,** the 55th creature. Six of them parade round the reef behind the biggest one, and break up
+  if you rush at them. If you had finished the Open water page, there is one more to find. ([#17])
+
+  ![A school of hammerhead sharks seen from below](docs/hammerheads.jpg)
+
 - An icon for browser tabs and home screens, and a picture when you share a link. ([#15])
 
 ### Changed
@@ -66,3 +71,4 @@ The first day, from an empty sea to a living reef.
 [#13]: https://github.com/FartLabs/iridelphin/pull/13
 [#14]: https://github.com/FartLabs/iridelphin/pull/14
 [#15]: https://github.com/FartLabs/iridelphin/pull/15
+[#17]: https://github.com/FartLabs/iridelphin/pull/17

@@ -6,6 +6,7 @@ import { CITY, floorAt, ISLANDS, seeded } from '@/ground'
 import { Hoops, isOpen } from '@/hoops'
 import { bubbles, CLASSIC, layOut, place, placed } from '@/layout'
 import { newLife } from '@/life/all'
+import { Hammerheads } from '@/life/hammerheads'
 import { Sharks } from '@/life/sharks'
 import { tour, trial } from '@/life/trial'
 import { Whales } from '@/life/whales'
@@ -89,7 +90,7 @@ describe('a whole world', () => {
   })
 
   it.each([3, 123456, 555555])('lets the big travellers get round (seed %d)', (seed) => {
-    for (const Species of [Sharks, Whales]) {
+    for (const Species of [Sharks, Hammerheads, Whales]) {
       layOut(seed)
       expect(trial(new Species(new Scene(), seeded(seed)), 60, { quickest: 0.5, sunk: 0.3 }, tour, () => {}).problems).toEqual([])
     }

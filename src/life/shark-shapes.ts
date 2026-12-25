@@ -1,6 +1,8 @@
 import { Color, Vector3, type BufferGeometry } from 'three'
 import { sheet } from '@/coral'
-import { BENT_NORMAL, blade, eyes, hull, join, paint, skinOf, steps, whip, type Paint, type Rib } from '@/life/anatomy'
+import {
+  BENT_NORMAL, blade, disc, eyes, hull, join, paint, skinOf, steps, whip, type Across, type Paint, type Rib,
+} from '@/life/anatomy'
 
 /**
  * A shark swims with its whole body: a wave runs back from the head and grows toward the tail.
@@ -23,10 +25,12 @@ type Shark = {
   /** The colour of a fin, given how far out along it (0 to 1). */
   fin: (out: number) => string
   eye: number; tall: number
+  /** Half of a hammer to wear on the snout, with the eyes at its ends. */
+  hammer?: readonly Across[]
 }
 
 /** sharkShape is about 5.7 long, from the snout to the tip of the tail. */
-function sharkShape({ rows, square, edges, skin, fin, eye, tall }: Shark): BufferGeometry {
+function sharkShape({ rows, square, edges, skin, fin, eye, tall, hammer }: Shark): BufferGeometry {
   const [snout, end] = [rows[rows.length - 1][0], rows[0][0]]
   const surface = skinOf(rows, square)
   const at = new Vector3()
@@ -76,11 +80,16 @@ function sharkShape({ rows, square, edges, skin, fin, eye, tall }: Shark): Buffe
       }), '#3a4442'))
     }
   }
-  surface(0.32, 1.98, at)
-  parts.push(...eyes(at.x - 0.015, at.y, at.z, eye))
+  if (hammer) {
+    const [wide, front, back] = hammer[hammer.length - 1]
+    parts.push(paint(disc(hammer, 12, 26, 1).geometry, skin), ...eyes(wide - 0.02, 0.01, (front + back) / 2, eye))
+  } else {
+    surface(0.32, 1.98, at)
+    parts.push(...eyes(at.x - 0.015, at.y, at.z, eye))
+  }
   // The mouth is a wide curve under the snout.
   const lip = [-1, -0.62, 0, 0.62, 1].map((side) => {
-    surface(-Math.PI / 2 + side * 0.95, 2.12 - side * side * 0.42, at)
+    surface(-Math.PI / 2 + side * 0.95, (hammer ? 1.96 : 2.12) - side * side * 0.42, at)
     return [at.x, at.y - 0.004, at.z] as const
   })
   parts.push(paint(whip(lip, 0.018, 0.018, 4, 10), '#4a2f35'))
@@ -133,5 +142,35 @@ export function blacktipShape(): BufferGeometry {
       back, Math.min(1, Math.max(0, (y + 0.1 + Math.max(0, -z) * 0.04) / 0.09)),
     ),
     fin: (out) => out > 0.68 ? '#0d0f14' : out > 0.42 ? '#fbf6ea' : '#a58f6c',
+  })
+}
+
+/** Hammerheads also sweep their heads from side to side. The last number of the mood is how far, and which way. */
+export const HAMMER_MOTION = `
+  float sweep = aMood.w * smoothstep(0.5, 2.2, position.z);
+  transformed.x += sweep * max(0.0, position.z - 0.5);
+  transformed.z -= sweep * position.x;
+  ${SHARK_MOTION}`
+
+/** hammerheadShape is slim and steel grey, with a tall back fin and a wide, flat head with a notched front edge. */
+export function hammerheadShape(): BufferGeometry {
+  const [back, belly, color] = [new Color('#6d8290'), new Color('#ffffff'), new Color()]
+  return sharkShape({
+    square: 1, eye: 0.085, tall: 1.3,
+    rows: [
+      [-2.45, 0.05, 0.05, 0.04, 0.04], [-2.1, 0.1, 0.1, 0.08, 0.03], [-1.4, 0.21, 0.2, 0.16], [-0.6, 0.4, 0.36, 0.31],
+      [0.2, 0.5, 0.44, 0.39], [0.9, 0.45, 0.42, 0.39], [1.5, 0.31, 0.32, 0.33], [2, 0.18, 0.21, 0.27],
+      [2.35, 0.1, 0.1, 0.18], [2.5, 0.01, 0.01, 0.05],
+    ],
+    edges: [],
+    hammer: [
+      [0, 2.6, 1.95, 0.13, 0.12], [0.1, 2.66, 1.95, 0.13, 0.12], [0.36, 2.67, 1.97, 0.12, 0.11],
+      [0.46, 2.6, 1.99, 0.115, 0.105], [0.58, 2.62, 2.01, 0.11, 0.1], [0.84, 2.48, 2.06, 0.095, 0.09],
+      [0.96, 2.4, 2.1, 0.085, 0.08], [1.03, 2.31, 2.17, 0.05, 0.05],
+    ],
+    skin: ({ y, z }) => color.copy(belly).lerp(
+      back, Math.min(1, Math.max(0, (y + 0.06 + Math.max(0, -z) * 0.03) / 0.08)),
+    ),
+    fin: (out) => out > 0.85 ? '#46586a' : '#6d8290',
   })
 }
